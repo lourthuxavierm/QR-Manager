@@ -11,6 +11,9 @@ public sealed record CreateApiKeyRequest(string Name, List<string> Scopes, int E
 /// <param name="Secret">Shown once. It can't be read again.</param>
 public sealed record CreatedApiKeyDto(ApiKeyDto Key, string Secret);
 
+/// <param name="Accepted">False when the key is expired, revoked or outside the plan: the request must not be signed in.</param>
+public sealed record ApiKeyIdentity(long KeyId, long OrganizationId, bool Accepted);
+
 public interface IApiKeyService
 {
     Task<IReadOnlyList<ApiKeyDto>> ListAsync(long organizationId, CancellationToken ct = default);
@@ -18,6 +21,8 @@ public interface IApiKeyService
     Task RevokeAsync(long organizationId, long id, CancellationToken ct = default);
     /// <summary>The key for a presented secret, or null when it is unknown, expired, revoked or outside the plan.</summary>
     Task<(long KeyId, long OrganizationId)?> AuthenticateAsync(string secret, CancellationToken ct = default);
+    /// <summary>Like <see cref="AuthenticateAsync"/>, but also names a genuine key that is refused, for the usage log. Null when the secret is unknown.</summary>
+    Task<ApiKeyIdentity?> IdentifyAsync(string secret, CancellationToken ct = default);
 }
 
 public sealed class ApiKeyService(IRepository<ApiKey> keys, IRepository<ApiKeyScope> scopes, IEntitlementService entitlements, IAccessService access,
@@ -64,7 +69,10 @@ public sealed class ApiKeyService(IRepository<ApiKey> keys, IRepository<ApiKeySc
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    public async Task<(long KeyId, long OrganizationId)?> AuthenticateAsync(string secret, CancellationToken ct = default)
+    public async Task<(long KeyId, long OrganizationId)?> AuthenticateAsync(string secret, CancellationToken ct = default) =>
+        await IdentifyAsync(secret, ct) is { Accepted: true } key ? (key.KeyId, key.OrganizationId) : null;
+
+    public async Task<ApiKeyIdentity?> IdentifyAsync(string secret, CancellationToken ct = default)
     {
         if (!secret.StartsWith(Marker, StringComparison.Ordinal) || secret.Length is < 40 or > 100) return null;
         var end = secret.IndexOf('_', Marker.Length);
@@ -72,15 +80,15 @@ public sealed class ApiKeyService(IRepository<ApiKey> keys, IRepository<ApiKeySc
         var prefix = secret[Marker.Length..end];
         using var _ = tenantScope.EnterPlatform();
         var key = await keys.Query().FirstOrDefaultSafeAsync(k => k.KeyPrefix == prefix, ct);
-        if (key is null || !SecureTokens.Matches(key.SecretHash, secret) || !key.IsActive(Now)) return null;
-        if (!(await entitlements.GetAsync(key.OrganizationId, ct)).Allows(Features.ApiAccess)) return null;
+        if (key is null || !SecureTokens.Matches(key.SecretHash, secret)) return null;
+        if (!key.IsActive(Now) || !(await entitlements.GetAsync(key.OrganizationId, ct)).Allows(Features.ApiAccess)) return new(key.Id, key.OrganizationId, false);
         // Once a minute is precise enough and avoids a write on every call.
         if (key.LastUsedAt is null || Now - key.LastUsedAt > TimeSpan.FromMinutes(1))
         {
             key.MarkUsed(Now);
             await unitOfWork.SaveChangesAsync(ct);
         }
-        return (key.Id, key.OrganizationId);
+        return new(key.Id, key.OrganizationId, true);
     }
 
     private static ApiKeyDto Map(ApiKey k, IEnumerable<string> scopes) => new(k.Id, k.KeyName, k.KeyPrefix, [.. scopes.Order()], k.CreatedAt, k.ExpiresAt, k.LastUsedAt, k.RevokedAt);

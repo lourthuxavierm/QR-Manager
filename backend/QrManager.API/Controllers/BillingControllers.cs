@@ -64,6 +64,18 @@ public sealed class ApiKeyController(IApiKeyService keys) : BaseApiController
     }
 }
 
+/// <summary>The log of requests made with the organization's API keys.</summary>
+[Route("api/v1/api-keys/usage")]
+[RequirePermission("api.manage")]
+public sealed class ApiUsageController(IApiUsageService usage) : BaseApiController
+{
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] ApiUsageQuery query, CancellationToken ct) => OkResponse(await usage.ListAsync(OrgId, query, ct));
+
+    [HttpGet("summary")]
+    public async Task<IActionResult> Summary([FromQuery] ApiUsageQuery query, CancellationToken ct) => OkResponse(await usage.GetSummaryAsync(OrgId, query, ct));
+}
+
 [Route("api/v1/public/abuse-reports")]
 public sealed class AbuseReportController(IPlatformService platform) : BaseApiController
 {

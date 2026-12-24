@@ -9,10 +9,12 @@ export interface Member { userId: number; name: string; email: string; isOwner: 
 export interface Invitation { id: number; email: string; roleName: string; branchName: string | null; expiresAt: string; expired: boolean }
 export interface Permission { code: string; name: string; description: string | null }
 export interface Role { id: number; code: string; name: string; description: string | null; isSystem: boolean; permissions: string[]; memberCount: number }
+export interface ReminderSettings { planReminders: boolean; invoiceReminders: boolean; scanLimitReminders: boolean; apiKeyReminders: boolean }
 export type SaveBranch = Omit<Branch, 'id' | 'status'>;
 
 export const organizationApi = {
   update: (body: Pick<Organization, 'name' | 'legalName' | 'taxIdentifier' | 'timezone'>) => api.put<Organization>('/organization', body),
+  updateReminders: (body: ReminderSettings) => api.put<ReminderSettings>('/organization/reminders', body),
   saveBranch: (id: number | null, body: SaveBranch) => (id ? api.put<Branch>(`/branches/${id}`, body) : api.post<Branch>('/branches', body)),
   changeBranchStatus: (id: number, status: Branch['status']) => api.put<Branch>(`/branches/${id}/status`, { status }),
   invite: (body: { email: string; roleId: number; branchId: number | null }) => api.post('/members/invitations', body),
@@ -25,6 +27,7 @@ export const organizationApi = {
 };
 
 export const useOrganization = () => useQuery({ queryKey: ['organization'], queryFn: () => api.get<Organization>('/organization') });
+export const useReminderSettings = () => useQuery({ queryKey: ['organization', 'reminders'], queryFn: () => api.get<ReminderSettings>('/organization/reminders') });
 /** Empty for people who can't read branches, so pickers simply hide. */
 export const useBranches = () => useQuery({ queryKey: ['branches'], queryFn: () => api.get<Branch[]>('/branches'), enabled: usePermission('branches.view') });
 export const useMembers = () => useQuery({ queryKey: ['members'], queryFn: () => api.get<Member[]>('/members') });
