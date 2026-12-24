@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="QrManager.API/QrManager.API.csproj" />
+  <Project Path="QrManager.Application/QrManager.Application.csproj" />
+  <Project Path="QrManager.Domain/QrManager.Domain.csproj" />
+  <Project Path="QrManager.Infrastructure/QrManager.Infrastructure.csproj" />
+  <Project Path="QrManager.Tests/QrManager.Tests.csproj" />
+</Solution>
