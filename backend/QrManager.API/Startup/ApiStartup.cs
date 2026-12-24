@@ -20,6 +20,8 @@ public static class RateLimits
     public const string PublicForm = "public-form";
     public const string Redirect = "redirect";
     public const string PaymentWebhook = "payment-webhook";
+    public const string DnsCheck = "dns-check";
+    public const string Internal = "internal";
 }
 
 public static class ApiStartup
@@ -33,6 +35,9 @@ public static class ApiStartup
             .Validate(o => builder.Environment.IsDevelopment() || o.HasPublicShortLink, "App:ShortLinkBaseUrl must be a public https address outside Development.")
             .Validate(o => o.ScanRetentionDays >= 0, "App:ScanRetentionDays can't be negative.")
             .Validate(o => o.ApiUsageRetentionDays >= 0, "App:ApiUsageRetentionDays can't be negative.")
+            .ValidateOnStart();
+        services.AddOptions<CustomDomainOptions>().Bind(configuration.GetSection("CustomDomains"))
+            .Validate(o => Uri.TryCreate(o.DnsUrl, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.IsLoopback), "CustomDomains:DnsUrl must be an https address.")
             .ValidateOnStart();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -55,7 +60,7 @@ public static class ApiStartup
 
         services.Configure<ForwardedHeadersOptions>(options =>
         {
-            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
             options.ForwardLimit = configuration.GetValue("ForwardedHeaders:ForwardLimit", 1);
             // Without this list only loopback proxies are believed, so a client can't choose its own IP address.
             foreach (var value in (configuration["ForwardedHeaders:KnownNetworks"] ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
@@ -84,7 +89,9 @@ public static class ApiStartup
             });
             return next(context);
         });
-        if (!app.Environment.IsDevelopment()) app.UseHsts();
+        app.UseCustomHosts();
+        // Not on a customer's domain: whether that name stays on https for a year is not ours to decide.
+        if (!app.Environment.IsDevelopment()) app.UseWhen(c => c.Features.Get<CustomHost>() is null, own => own.UseHsts());
         app.UseRouting();
         app.UseAuthentication();
         app.UseRateLimiter();
@@ -92,6 +99,7 @@ public static class ApiStartup
 
         app.MapControllers();
         app.MapApiDocs();
+        app.MapDomainCheck();
         app.MapGet("/healthz", () => Results.Text("ok"));
         app.MapGet("/readyz", async (IDatabaseMaintenance database, CancellationToken ct) =>
             await database.CanConnectAsync(ct) ? Results.Text("ready") : Results.Text("database unavailable", statusCode: 503));
@@ -121,5 +129,8 @@ public static class ApiStartup
         options.AddPolicy(RateLimits.Redirect, c => PerMinute(Ip(c), 1200));
         // The gateway sends every customer's events from a few addresses, and tries again after a refusal.
         options.AddPolicy(RateLimits.PaymentWebhook, c => PerMinute(Ip(c), 600));
+        options.AddPolicy(RateLimits.DnsCheck, c => PerMinute($"dns:{c.User.FindFirst("org_id")?.Value ?? Ip(c)}", 10));
+        // One proxy asks for every new connection, and the answer comes from memory.
+        options.AddPolicy(RateLimits.Internal, c => PerMinute($"internal:{Ip(c)}", 3000));
     });
 }

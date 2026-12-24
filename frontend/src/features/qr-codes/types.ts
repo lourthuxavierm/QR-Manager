@@ -44,6 +44,8 @@ export interface QrCodeDetail extends Omit<QrCodeListItem, 'scans'> {
   design: QrDesign;
   campaigns: { id: number; name: string }[];
   createdByName: string | null;
+  /** Set when the code is printed with a custom domain: the same code on our own domain. */
+  standardUrl: string | null;
 }
 
 export interface Destination {

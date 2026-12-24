@@ -125,6 +125,7 @@ function Overview({ code, canChange }: { code: QrCodeDetail; canChange: boolean 
         {code.mode === 'dynamic' && canChange ? <DestinationForm code={code} /> : null}
         <Box component="dl" sx={{ m: 0 }}>
           {code.shortUrl ? <Row label="Short link">{code.shortUrl}<Tooltip title="Copy"><IconButton size="small" aria-label="Copy short link" onClick={() => void copy(code.shortUrl!)}><ContentCopyIcon sx={{ fontSize: 16 }} /></IconButton></Tooltip></Row> : null}
+          {code.standardUrl ? <Row label="Also works at">{code.standardUrl}</Row> : null}
           {code.destinationUrl
             ? <Row label="Opens"><Link href={code.destinationUrl} target="_blank" rel="noopener noreferrer">{code.destinationUrl}</Link></Row>
             : <Row label="Content"><Box component="span" sx={{ whiteSpace: 'pre-wrap' }}>{code.content}</Box></Row>}

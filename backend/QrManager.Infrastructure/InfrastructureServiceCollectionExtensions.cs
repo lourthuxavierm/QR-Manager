@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using QrManager.Application.Common.Interfaces;
 using QrManager.Application.Services.Billing;
 using QrManager.Application.Services.Notifications;
+using QrManager.Application.Services.Branding;
 using QrManager.Infrastructure.BackgroundServices;
 using QrManager.Infrastructure.Data;
 using QrManager.Infrastructure.Data.Repositories;
@@ -44,6 +45,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
         services.Configure<RazorpayOptions>(configuration.GetSection("Razorpay"));
         services.AddHttpClient<IPaymentGateway, RazorpayGateway>(RazorpayGateway.Configure).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        // A short time-out and small answers: a person waits for the check. A redirect would lead away from the configured resolver.
+        services.AddHttpClient<IDnsLookup, DnsOverHttpsLookup>(c => { c.Timeout = TimeSpan.FromSeconds(8); c.MaxResponseContentBufferSize = 64 * 1024; })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddSingleton<ScanQueue>();
         services.AddSingleton<IScanQueue>(provider => provider.GetRequiredService<ScanQueue>());
         services.AddHostedService<ScanWriter>();

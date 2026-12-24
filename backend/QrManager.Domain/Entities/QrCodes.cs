@@ -15,6 +15,8 @@ public sealed class QrCode : AuditableEntity, ITenantOwned, IBranchScoped
     public long? BranchId { get; private set; }
     public string QrName { get; private set; } = string.Empty;
     public string? ShortCode { get; private set; }
+    /// <summary>The <see cref="CustomDomain"/> printed in a dynamic code; null is the platform's own domain. Set once, never changed.</summary>
+    public long? ShortDomainId { get; private set; }
     public QrType QrType { get; private set; }
     public QrMode QrMode { get; private set; }
     public QrLifecycleStatus LifecycleStatus { get; private set; }
@@ -32,7 +34,7 @@ public sealed class QrCode : AuditableEntity, ITenantOwned, IBranchScoped
         EncodedPayload = Guard.Required(payloadJson, 20_000, "Content"),
     };
 
-    public static QrCode CreateDynamic(long organizationId, long? branchId, string name, QrType type, string shortCode)
+    public static QrCode CreateDynamic(long organizationId, long? branchId, string name, QrType type, string shortCode, long? shortDomainId = null)
     {
         if (type is not (QrType.Url or QrType.Social))
             throw new ArgumentException("Only website and social link codes can be dynamic.");
@@ -44,6 +46,7 @@ public sealed class QrCode : AuditableEntity, ITenantOwned, IBranchScoped
             QrType = type,
             QrMode = QrMode.Dynamic,
             ShortCode = Guard.Required(shortCode, 50, "Short code"),
+            ShortDomainId = shortDomainId,
         };
     }
 

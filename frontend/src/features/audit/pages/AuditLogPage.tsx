@@ -8,7 +8,7 @@ import { useListState } from '../../../shared/hooks/useListState';
 import { formatDateTime, humanize } from '../../../shared/utils/format';
 import { describeAction, useAuditLogs } from '../api';
 
-const ENTITIES = [['qr_code', 'QR codes'], ['campaign', 'Campaigns'], ['branch', 'Branches'], ['user', 'Members'], ['role', 'Roles'], ['organization', 'Organization'], ['invoice', 'Invoices'], ['api_key', 'API keys'], ['bulk_job', 'Bulk jobs'], ['qr_template', 'Templates']];
+const ENTITIES = [['qr_code', 'QR codes'], ['campaign', 'Campaigns'], ['branch', 'Branches'], ['user', 'Members'], ['role', 'Roles'], ['organization', 'Organization'], ['invoice', 'Invoices'], ['api_key', 'API keys'], ['bulk_job', 'Bulk jobs'], ['qr_template', 'Templates'], ['custom_domain', 'Domains'], ['branding', 'Branding']];
 
 /** "url: https://a, reason: x" from the stored JSON. */
 export function describeValues(json: string | null): string {

@@ -5,6 +5,7 @@ using QrManager.Application.Common.Models;
 using QrManager.Application.Services.Auth;
 using QrManager.Application.Services.Billing;
 using QrManager.Application.Services.Notifications;
+using QrManager.Application.Services.Branding;
 using QrManager.Domain.Entities;
 using QrManager.Domain.Enums;
 
@@ -56,6 +57,7 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
         services.AddSingleton<IScanQueue>(this);
         services.AddSingleton<ISecretProtector>(this);
         services.AddSingleton<IPaymentGateway>(Gateway);
+        services.AddSingleton<IDnsLookup>(Dns);
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 
@@ -63,6 +65,7 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
     public FakeCurrentUser Caller { get; } = new();
     public FakeClock Clock { get; } = new();
     public FakePaymentGateway Gateway { get; } = new();
+    public FakeDns Dns { get; } = new();
     public List<SentEmail> Emails { get; } = [];
     /// <summary>Makes the mail server refuse the addresses it returns true for.</summary>
     public Func<string, bool> RefusesEmail { get; set; } = _ => false;

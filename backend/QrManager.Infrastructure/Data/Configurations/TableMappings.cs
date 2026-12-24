@@ -53,5 +53,8 @@ public static class TableMappings
         modelBuilder.Entity<AuditLog>().ToTable("audit_logs");
         modelBuilder.Entity<AbuseReport>().ToTable("abuse_reports");
         modelBuilder.Entity<BlockedDomain>().ToTable("blocked_domains");
+
+        modelBuilder.Entity<CustomDomain>().ToTable("domain_verifications");
+        modelBuilder.Entity<OrganizationBranding>().ToTable("organization_branding");
     }
 }
