@@ -11,7 +11,8 @@ public enum RedirectOutcome { Redirect, NotFound, Paused, Archived, Blocked }
 public sealed record RedirectResult(RedirectOutcome Outcome, string? Url = null);
 
 /// <param name="CountryCode">From the CDN's country header, when there is one. The IP address itself is never passed on.</param>
-public sealed record ScanRequest(string? UserAgent, string? Referrer, string? CountryCode, bool IsPrefetch);
+/// <param name="DomainOrganizationId">Owner of the custom host the visitor used: only its codes are served there. Null on our own hosts, 0 on an unknown host.</param>
+public sealed record ScanRequest(string? UserAgent, string? Referrer, string? CountryCode, bool IsPrefetch, long? DomainOrganizationId = null);
 
 public interface IRedirectService
 {
@@ -30,7 +31,7 @@ public sealed class RedirectService(IRepository<QrCode> codes, IRepository<QrDes
         if (shortCode.Length is 0 or > 50 || !shortCode.All(char.IsAsciiLetterOrDigit)) return new(RedirectOutcome.NotFound);
         using var _ = tenantScope.EnterPlatform();
         var code = await codes.Query().FirstOrDefaultSafeAsync(c => c.ShortCode == shortCode, ct);
-        if (code is null) return new(RedirectOutcome.NotFound);
+        if (code is null || (request.DomainOrganizationId is { } owner && code.OrganizationId != owner)) return new(RedirectOutcome.NotFound);
         var organization = await organizations.Query().FirstOrDefaultSafeAsync(o => o.Id == code.OrganizationId, ct);
         if (code.LifecycleStatus == QrLifecycleStatus.Blocked || organization?.RecordStatus == RecordStatus.Blocked) return new(RedirectOutcome.Blocked);
         if (code.LifecycleStatus == QrLifecycleStatus.Archived) return new(RedirectOutcome.Archived);

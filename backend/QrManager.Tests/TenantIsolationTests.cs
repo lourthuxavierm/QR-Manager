@@ -3,6 +3,7 @@ using QrManager.Application.Common.Models;
 using QrManager.Application.Services.Analytics;
 using QrManager.Application.Services.Auth;
 using QrManager.Application.Services.Billing;
+using QrManager.Application.Services.Branding;
 using QrManager.Application.Services.Campaigns;
 using QrManager.Application.Services.Organizations;
 using QrManager.Application.Services.QrCodes;
@@ -65,6 +66,29 @@ public sealed class TenantIsolationTests
         Assert.Empty((await _app.Call<IQrCodeService, PagedResult<QrCodeListItem>>(q => q.ListAsync(Org, new()))).Items);
         Assert.Empty(await _app.Call<ITemplateService, IReadOnlyList<TemplateDto>>(t => t.ListAsync(Org)));
         Assert.Single(await _app.Call<IMemberService, IReadOnlyList<MemberDto>>(m => m.ListAsync(Org)));
+    }
+
+    [Fact]
+    public async Task Domains_and_branding_belong_to_one_organization()
+    {
+        await _app.SignUpAsync("ravi@example.com", "Ravi Traders", "ENTERPRISE");
+        var domain = await _app.Call<IDomainService, DomainDto>(d => d.AddAsync(Org, "qr.theirshop.com"));
+        await _app.Call<IBrandingService, BrandingDto>(b => b.SaveAsync(Org, new("Ravi", null, "#0A3D91", null)));
+        var owner = await _app.SignUpAsync("asha@example.com", "Asha Stores", "ENTERPRISE");
+        await NotFound<IDomainService>(d => d.CheckAsync(Org, domain.Id));
+        await NotFound<IDomainService>(d => d.SetDefaultAsync(Org, domain.Id));
+        await NotFound<IDomainService>(d => d.SetRetiredAsync(Org, domain.Id, true));
+        await NotFound<IDomainService>(d => d.RemoveAsync(Org, domain.Id));
+        Assert.Empty((await _app.Call<IDomainService, DomainListDto>(d => d.ListAsync(Org))).Domains);
+        Assert.Null((await _app.Call<IBrandingService, BrandingDto>(b => b.GetAsync(Org))).Brand);
+        Assert.Null((await _app.Call<IBrandingService, WorkspaceBrandDto>(b => b.GetWorkspaceAsync(Org))).Brand);
+
+        // The settings are for the whole organization, so a role for one branch is not enough.
+        var branch = await _app.Call<IOrganizationService, BranchDto>(o => o.CreateBranchAsync(Org, new("N", "North")));
+        await _app.JoinAsync("meena@example.com", branch.Id, "branding.manage");
+        await Assert.ThrowsAsync<ForbiddenException>(() => _app.Call<IDomainService, DomainDto>(d => d.AddAsync(Org, "qr.ashastores.com")));
+        await Assert.ThrowsAsync<ForbiddenException>(() => _app.Call<IBrandingService>(b => b.ResetAsync(Org)));
+        Assert.Equal(owner.OrganizationId, Org);
     }
 
     [Fact]

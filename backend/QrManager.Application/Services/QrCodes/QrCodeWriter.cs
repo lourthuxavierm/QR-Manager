@@ -2,6 +2,7 @@ using System.Text.Json;
 using QrManager.Application.Common.Exceptions;
 using QrManager.Application.Common.Extensions;
 using QrManager.Application.Common.Interfaces;
+using QrManager.Application.Services.Branding;
 using QrManager.Application.Services.Security;
 using QrManager.Domain.Entities;
 using QrManager.Domain.Enums;
@@ -28,7 +29,7 @@ public interface IQrCodeWriter
 }
 
 public sealed class QrCodeWriter(IRepository<QrCode> codes, IRepository<QrDestination> destinations, IRepository<QrDesign> designs,
-    IRepository<QrTag> tags, IRepository<QrCodeTag> codeTags, IDestinationPolicy policy, IUnitOfWork unitOfWork, TimeProvider clock) : IQrCodeWriter
+    IRepository<QrTag> tags, IRepository<QrCodeTag> codeTags, IDestinationPolicy policy, IShortLinks shortLinks, IUnitOfWork unitOfWork, TimeProvider clock) : IQrCodeWriter
 {
     public async Task<PreparedQrCode> PrepareAsync(CreateQrCodeRequest request, CancellationToken ct = default)
     {
@@ -55,12 +56,13 @@ public sealed class QrCodeWriter(IRepository<QrCode> codes, IRepository<QrDestin
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var dynamicCount = items.Count(i => i.Mode == QrMode.Dynamic);
+        var domain = dynamicCount > 0 ? await shortLinks.DomainForNewCodesAsync(organizationId, ct) : null;
         var shortCodes = new Queue<string>(await NewShortCodesAsync(dynamicCount, ct));
         var created = new List<QrCode>(items.Count);
         foreach (var item in items)
         {
             var code = item.Mode == QrMode.Dynamic
-                ? QrCode.CreateDynamic(organizationId, item.BranchId, item.Name, item.Type, shortCodes.Dequeue())
+                ? QrCode.CreateDynamic(organizationId, item.BranchId, item.Name, item.Type, shortCodes.Dequeue(), domain?.Id)
                 : QrCode.CreateStatic(organizationId, item.BranchId, item.Name, item.Type, item.Payload.ToJson());
             await codes.AddAsync(code, ct);
             created.Add(code);

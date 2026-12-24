@@ -4,8 +4,7 @@ using QrManager.Application.Common.Exceptions;
 using QrManager.Application.Common.Extensions;
 using QrManager.Application.Common.Interfaces;
 using QrManager.Domain.Entities;
-using Microsoft.Extensions.Options;
-using QrManager.Application.Common.Models;
+using QrManager.Application.Services.Branding;
 
 namespace QrManager.Application.Services.QrCodes;
 
@@ -51,12 +50,14 @@ public interface IDestinationPolicy
 }
 
 /// <summary>Adds the platform's blocked-domain list and refuses links back to our own short links (redirect loops).</summary>
-public sealed class DestinationPolicy(IRepository<BlockedDomain> blocked, IOptions<AppOptions> options) : IDestinationPolicy
+public sealed class DestinationPolicy(IRepository<BlockedDomain> blocked, ShortLinkHosts hosts, IDomainDirectory directory) : IDestinationPolicy
 {
     public async Task<string> CheckAsync(string? url, CancellationToken ct = default)
     {
         var normalized = DestinationUrl.Normalize(url);
-        if (normalized.StartsWith(options.Value.ShortLinkBaseUrl.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase))
+        // By host, whatever the scheme or path, and for every organization's domain: two customers could build a loop together.
+        var host = new Uri(normalized).IdnHost;
+        if (ShortLinkHosts.Clean(host) == hosts.Standard || await directory.FindOwnerAsync(host, ct) is not null)
             throw new AppException("A QR code can't point to another short link of this service.");
         if (await IsBlockedAsync(normalized, ct)) throw new AppException("This website is blocked for safety reasons.");
         return normalized;

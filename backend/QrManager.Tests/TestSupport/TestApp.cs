@@ -3,6 +3,7 @@ using QrManager.Application;
 using QrManager.Application.Common.Interfaces;
 using QrManager.Application.Common.Models;
 using QrManager.Application.Services.Auth;
+using QrManager.Application.Services.Branding;
 using QrManager.Domain.Entities;
 using QrManager.Domain.Enums;
 
@@ -51,12 +52,14 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
         services.AddSingleton<IQrMatrixEncoder>(this);
         services.AddSingleton<IScanQueue>(this);
         services.AddSingleton<ISecretProtector>(this);
+        services.AddSingleton<IDnsLookup>(Dns);
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 
     public InMemoryDatabase Database { get; } = new();
     public FakeCurrentUser Caller { get; } = new();
     public FakeClock Clock { get; } = new();
+    public FakeDns Dns { get; } = new();
     public List<SentEmail> Emails { get; } = [];
     public List<QueuedScan> Scans { get; } = [];
 

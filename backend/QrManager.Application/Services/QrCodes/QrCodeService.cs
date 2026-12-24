@@ -1,10 +1,10 @@
 using System.Text;
-using Microsoft.Extensions.Options;
 using QrManager.Application.Common.Exceptions;
 using QrManager.Application.Common.Extensions;
 using QrManager.Application.Common.Interfaces;
 using QrManager.Application.Common.Models;
 using QrManager.Application.Services.Billing;
+using QrManager.Application.Services.Branding;
 using QrManager.Application.Services.Security;
 using QrManager.Domain.Entities;
 using QrManager.Domain.Enums;
@@ -31,7 +31,7 @@ public sealed class QrCodeService(
     IRepository<QrCode> codes, IRepository<QrDestination> destinations, IRepository<QrDesign> designs, IRepository<QrTag> tags, IRepository<QrCodeTag> codeTags,
     IRepository<Branch> branches, IRepository<Campaign> campaigns, IRepository<CampaignQrCode> campaignCodes, IRepository<User> users,
     IRepository<ScanDailyAggregate> scans, IQrCodeWriter writer, IDestinationPolicy policy, IQrMatrixEncoder encoder, IEntitlementService entitlements,
-    IAccessService access, IAuditLogService audit, IUnitOfWork unitOfWork, ICurrentUserService currentUser, IOptions<AppOptions> options, TimeProvider clock) : IQrCodeService
+    IAccessService access, IAuditLogService audit, IUnitOfWork unitOfWork, ICurrentUserService currentUser, IShortLinks shortLinks, TimeProvider clock) : IQrCodeService
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -65,8 +65,10 @@ public sealed class QrCodeService(
             .GroupBy(s => s.QrCodeId).Select(g => new { g.Key, Scans = g.Sum(s => s.EligibleScans) }).ToListSafeAsync(ct)).ToDictionary(s => s.Key, s => s.Scans);
         var tagNames = await TagNamesAsync(organizationId, ids, ct);
         var branchNames = await BranchNamesAsync(organizationId, ct);
+        var links = new Dictionary<long, string>();
+        foreach (var code in page.Where(c => c.ShortCode is not null)) links[code.Id] = await shortLinks.ForAsync(code, ct);
         return new PagedResult<QrCodeListItem>([.. page.Select(c => new QrCodeListItem(c.Id, c.QrName, c.QrType, c.QrMode, c.LifecycleStatus, c.BranchId,
-            c.BranchId is { } b ? branchNames.GetValueOrDefault(b) : null, c.ShortCode is null ? null : options.Value.ShortLink(c.ShortCode), current.GetValueOrDefault(c.Id),
+            c.BranchId is { } b ? branchNames.GetValueOrDefault(b) : null, links.GetValueOrDefault(c.Id), current.GetValueOrDefault(c.Id),
             tagNames[c.Id].ToList(), totals.GetValueOrDefault(c.Id), c.CreatedAt, c.UpdatedAt))], total, query.Page, query.Size);
     }
 
@@ -180,12 +182,12 @@ public sealed class QrCodeService(
     {
         var code = await FindAsync(organizationId, id, "qr.view", ct);
         var design = await DesignAsync(code, ct);
-        return Render(code, design, format, size);
+        return Render(code, await TextOfAsync(code, ct), design, format, size);
     }
 
-    private FileResult Render(QrCode code, QrDesignSpec design, string format, int size)
+    private FileResult Render(QrCode code, string text, QrDesignSpec design, string format, int size)
     {
-        var matrix = encoder.Encode(TextOf(code), design.Logo is not null);
+        var matrix = encoder.Encode(text, design.Logo is not null);
         var name = QrFileNames.Safe(code.QrName);
         return format.ToLowerInvariant() switch
         {
@@ -204,7 +206,7 @@ public sealed class QrCodeService(
         return code is not null && (await access.GetAsync(ct)).Covers(permission, code.BranchId) ? code : throw new NotFoundException("QR code not found.");
     }
 
-    private string TextOf(QrCode code) => code.ShortCode is { } shortCode ? options.Value.ShortLink(shortCode) : StoredPayload.FromJson(code.EncodedPayload).Text ?? "";
+    private async Task<string> TextOfAsync(QrCode code, CancellationToken ct) => code.ShortCode is not null ? await shortLinks.ForAsync(code, ct) : StoredPayload.FromJson(code.EncodedPayload).Text ?? "";
 
     private async Task RequireDynamicCapacityAsync(long organizationId, int adding, CancellationToken ct)
     {
@@ -233,10 +235,11 @@ public sealed class QrCodeService(
         var inCampaigns = await campaigns.Query().Where(m => m.OrganizationId == c.OrganizationId && campaignIds.Contains(m.Id)).ToListSafeAsync(ct);
         var branchNames = await BranchNamesAsync(c.OrganizationId, ct);
         var creators = await UserNamesAsync([c.CreatedBy], ct);
+        var text = await TextOfAsync(c, ct);
         return new QrCodeDetail(c.Id, c.QrName, c.QrType, c.QrMode, c.LifecycleStatus, c.BranchId, c.BranchId is { } b ? branchNames.GetValueOrDefault(b) : null,
-            c.ShortCode is null ? null : options.Value.ShortLink(c.ShortCode), destination?.DestinationUrl, TextOf(c), payload.Fields, await DesignAsync(c, ct),
+            c.ShortCode is null ? null : text, destination?.DestinationUrl, text, payload.Fields, await DesignAsync(c, ct),
             (await TagNamesAsync(c.OrganizationId, [c.Id], ct))[c.Id].ToList(), [.. inCampaigns.Select(m => new NamedId(m.Id, m.CampaignName))],
-            c.CreatedBy is { } u ? creators.GetValueOrDefault(u) : null, c.CreatedAt, c.UpdatedAt);
+            c.CreatedBy is { } u ? creators.GetValueOrDefault(u) : null, c.CreatedAt, c.UpdatedAt, c.ShortDomainId is null ? null : shortLinks.Standard(c));
     }
 
     private async Task<ILookup<long, string>> TagNamesAsync(long organizationId, List<long> ids, CancellationToken ct)

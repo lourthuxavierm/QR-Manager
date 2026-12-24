@@ -3,6 +3,7 @@ using QrManager.Application.Common.Interfaces;
 using QrManager.Application.Services.Analytics;
 using QrManager.Application.Services.Auth;
 using QrManager.Application.Services.Billing;
+using QrManager.Application.Services.Branding;
 using QrManager.Application.Services.Campaigns;
 using QrManager.Application.Services.Organizations;
 using QrManager.Application.Services.Platform;
@@ -34,6 +35,12 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IBillingService, BillingService>();
         services.AddScoped<IApiKeyService, ApiKeyService>();
         services.AddScoped<IPlatformService, PlatformService>();
+        services.AddSingleton<ShortLinkHosts>();
+        services.AddSingleton<IDomainDirectory, DomainDirectory>();
+        services.AddScoped<IShortLinks, ShortLinks>();
+        services.AddScoped<IDomainService, DomainService>();
+        services.AddScoped<IBrandingService, BrandingService>();
+        services.AddScoped<IDailyTask, DomainCheckTask>();
         return services;
     }
 }

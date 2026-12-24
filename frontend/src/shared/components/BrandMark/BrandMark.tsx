@@ -11,11 +11,12 @@ export function BrandIcon({ size = 34 }: { size?: number }) {
   );
 }
 
-export function BrandMark({ onDark = false }: { onDark?: boolean }) {
+/** With `brand`, the organization's own name and logo instead of ours. */
+export function BrandMark({ onDark = false, brand }: { onDark?: boolean; brand?: { name: string; logo: string | null } | null }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
-      <BrandIcon />
-      <Typography component="span" noWrap sx={{ fontWeight: 700, fontSize: '1.0625rem', color: onDark ? '#FFFFFF' : 'text.primary' }}>QR Manager</Typography>
+      {brand ? (brand.logo ? <Box component="img" src={brand.logo} alt="" sx={{ height: 34, maxWidth: 72, objectFit: 'contain', borderRadius: 1, p: 0.25, bgcolor: '#FFFFFF', flexShrink: 0 }} /> : null) : <BrandIcon />}
+      <Typography component="span" noWrap sx={{ fontWeight: 700, fontSize: '1.0625rem', color: onDark ? '#FFFFFF' : 'text.primary' }} title={brand?.name}>{brand?.name ?? 'QR Manager'}</Typography>
     </Box>
   );
 }

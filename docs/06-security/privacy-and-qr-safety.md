@@ -15,4 +15,6 @@ Define:
 - Use URL reputation checks and abuse reporting.
 - Provide an operational process to review and disable harmful codes.
 - Monitor redirect abuse and rate-limit suspicious activity.
+- A customer's brand never appears on a blocked page, and a branded page with a form says that QR Manager provides it.
+- A customer's domain serves only that customer's short links, never the API or another customer's codes.
 - Never claim a QR image guarantees that its destination is safe.

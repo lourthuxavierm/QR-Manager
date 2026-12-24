@@ -19,6 +19,9 @@ const LABELS: Record<string, string> = {
   'qr.status_changed': 'QR status changed', 'qr.blocked_by_platform': 'QR code blocked after a safety review', 'bulk.completed': 'Bulk generation finished',
   'campaign.codes_added': 'QR codes added to a campaign', 'campaign.code_removed': 'QR code removed from a campaign', 'member.roles_changed': 'Member’s roles changed',
   'member.status_changed': 'Member’s status changed', 'member.invitation_revoked': 'Invitation cancelled', 'api_key.created': 'API key created', 'api_key.revoked': 'API key revoked',
+  'domain.added': 'Domain added', 'domain.verified': 'Domain verified', 'domain.check_failed': 'Domain check failed', 'domain.recovered': 'Domain passed its check again', 'domain.released': 'Domain moved to another organization',
+  'domain.default_changed': 'Domain for new codes changed', 'domain.retired': 'Domain retired', 'domain.brought_back': 'Domain brought back', 'domain.removed': 'Domain removed',
+  'branding.updated': 'Branding changed', 'branding.removed': 'Branding removed',
   'billing.invoice_issued': 'Invoice issued', 'billing.invoice_voided': 'Invoice cancelled', 'billing.payment_confirmed': 'Payment confirmed', 'billing.subscription_cancelled': 'Subscription cancelled',
 };
 
