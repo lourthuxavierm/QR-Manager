@@ -1,0 +1,27 @@
+namespace QrManager.Domain.Enums;
+
+// Stored as uppercase names in varchar columns with CHECK constraints (ADR-0002), e.g. PastDue -> PAST_DUE.
+
+public enum RecordStatus { Draft, Active, Inactive, Blocked, Archived }
+
+public enum MembershipStatus { Invited, Active, Suspended, Left }
+
+public enum QrType { Url, Text, Email, Phone, Sms, Wifi, Vcard, Social, Payment }
+
+public enum QrMode { Static, Dynamic }
+
+public enum QrLifecycleStatus { Active, Paused, Archived, Blocked }
+
+public enum SubscriptionStatus { Trialing, Active, PastDue, Cancelled, Expired, Paused }
+
+public enum BillingCycle { Monthly, Yearly }
+
+public enum InvoiceStatus { Draft, Issued, Paid, Void, Overdue }
+
+public enum PaymentStatus { Pending, Authorized, Succeeded, Failed, Refunded, PartiallyRefunded }
+
+public enum JobStatus { Queued, Running, Completed, Failed, Cancelled }
+
+public enum BulkItemStatus { Pending, Success, Failed, Skipped }
+
+public enum AbuseReviewStatus { Open, UnderReview, Actioned, Rejected, Closed }

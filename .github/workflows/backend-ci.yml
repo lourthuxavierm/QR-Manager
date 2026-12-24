@@ -1,0 +1,92 @@
+name: backend-ci
+
+on:
+  pull_request:
+    paths: ['backend/**', '.github/workflows/backend-ci.yml']
+  push:
+    branches: [main]
+    paths: ['backend/**', '.github/workflows/backend-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  ASPNETCORE_ENVIRONMENT: Development
+  BackgroundJobs__Enabled: 'false'
+  Database__AutoMigrate: 'false'
+  Jwt__Secret: ci-only-secret-ci-only-secret-ci-only
+  ConnectionStrings__DefaultConnection: 'Host=localhost;Port=5432;Database=qrmanager_ci;Username=postgres;Password=postgres'
+  PGHOST: localhost
+  PGUSER: postgres
+  PGPASSWORD: postgres
+  PGDATABASE: qrmanager_ci
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: qrmanager_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install dotnet-ef
+        run: dotnet tool install --global dotnet-ef --version 10.0.9
+
+      - name: Restore
+        run: dotnet restore QrManager.slnx
+
+      - name: Check NuGet packages for known vulnerabilities
+        run: |
+          set -o pipefail
+          dotnet list QrManager.slnx package --vulnerable --include-transitive 2>&1 | tee ../vulnerable.log
+          if grep -qE '\bCritical\b' ../vulnerable.log; then
+            echo "::error::A NuGet package has a critical vulnerability (see the step log)."
+            exit 1
+          fi
+
+      - name: Build
+        run: dotnet build QrManager.slnx --no-restore -c Release
+
+      - name: Apply migrations to an empty database
+        run: dotnet ef database update --project QrManager.Infrastructure --startup-project QrManager.API
+
+      - name: Create the application role
+        run: psql -v ON_ERROR_STOP=1 -v app_password="'ci-app'" -f database/roles/create_app_role.sql
+
+      - name: Validate the schema (any row is a violation)
+        run: |
+          set -o pipefail
+          for file in database/validation/*.sql; do
+            psql -v ON_ERROR_STOP=1 -At -f "$file" | tee -a ../violations.log
+          done
+          if [ -s ../violations.log ]; then
+            echo "::error::Schema validation found violations."
+            exit 1
+          fi
+
+      # As the application role: a superuser would bypass row-level security.
+      - name: Test
+        env:
+          QRMANAGER_TEST_POSTGRES: 'Host=localhost;Port=5432;Database=qrmanager_ci;Username=qrmanager_app;Password=ci-app'
+        run: dotnet test QrManager.slnx --no-build -c Release

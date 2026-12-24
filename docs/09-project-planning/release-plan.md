@@ -1,0 +1,33 @@
+# Release Plan
+
+## MVP release gates
+- Authentication and tenant context are implemented and tested.
+- Static QR generation and supported downloads work.
+- Design customizations preserve scan readability.
+- QR library enforces authorization.
+- Database migrations and backup/restore procedures are tested.
+- CI build and test checks pass.
+- Privacy notice and support contact are available.
+- Monitoring and incident ownership are defined.
+
+## Dynamic QR release gates
+- Redirect domain and HTTPS are operational.
+- Redirect status and destination validation are tested.
+- Destination history and audit logging work.
+- Abuse reporting and disable procedures are staffed.
+- Redirect monitoring, alerting and recovery are tested.
+- Subscription cancellation/failure behavior is documented.
+
+## Production release
+Require release approval, deployment/rollback plan, smoke tests, monitoring dashboards and support readiness.
+
+## Open before a public launch
+
+- Backend CI green on GitHub: the first run compiles the EF Core code and applies the migration.
+- Short-link domain and HTTPS. The domain is printed in every dynamic code.
+- Mail server for account emails.
+- Printed scan tests on real phones ([QR scan tests](../10-testing/qr-scan-tests.md)).
+- Privacy notice, terms for dynamic codes, scan retention period.
+- Backups with a tested restore, monitoring and alerts for redirects.
+- Validated prices, and a payment gateway or a person who confirms payments.
+- An independent security review.

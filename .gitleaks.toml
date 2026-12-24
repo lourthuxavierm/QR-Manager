@@ -1,0 +1,12 @@
+# Secret scanning: the default rules, minus files that hold only placeholders, throwaway CI values or test values.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Example env files, disposable CI passwords and test fixtures"
+paths = [
+  '''backend/env\..*\.example$''',
+  '''\.github/workflows/backend-ci\.yml$''',
+  '''backend/QrManager\.Tests/.*''',
+  '''frontend/.*\.test\.tsx?$''',
+]

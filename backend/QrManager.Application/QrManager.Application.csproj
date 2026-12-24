@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- No EF Core here: services use IRepository<T> and the *SafeAsync query helpers (ADR-0002). -->
+  <ItemGroup>
+    <ProjectReference Include="..\QrManager.Domain\QrManager.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Options and DI abstractions come with the ASP.NET Core shared framework; nothing to download. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+</Project>
