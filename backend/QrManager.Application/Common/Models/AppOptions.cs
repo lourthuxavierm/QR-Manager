@@ -20,6 +20,9 @@ public sealed class AppOptions
     /// <summary>Days to keep individual scan events; 0 keeps them. Daily totals are always kept. 366 covers the longest report period.</summary>
     public int ScanRetentionDays { get; set; } = 366;
 
+    /// <summary>Days to keep security events (sign-ins with addresses); 0 keeps them.</summary>
+    public int SecurityEventRetentionDays { get; set; } = 366;
+
     /// <summary>A public https address. Outside Development anything else would be printed in codes that no phone can open.</summary>
     public bool HasPublicShortLink => Uri.TryCreate(ShortLinkBaseUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
         && uri.HostNameType == UriHostNameType.Dns && uri.Host.Contains('.') && !uri.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);

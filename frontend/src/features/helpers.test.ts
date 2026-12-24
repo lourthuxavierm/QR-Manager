@@ -1,7 +1,7 @@
 import { ApiRequestError, isPlanLimit } from '../core/api/errors';
 import { formatDate, formatMoney } from '../shared/utils/format';
 import { axisTop } from './analytics/components/ScanTrend';
-import { describeValues } from './audit/pages/AuditLogPage';
+import { describeValues } from './audit/values';
 import { safePath } from './auth/useLinkToken';
 
 describe('helpers', () => {

@@ -53,7 +53,7 @@ public sealed class AuthService(
     IRepository<Organization> organizations, IRepository<OrganizationMembership> memberships, IRepository<OrganizationInvitation> invitations,
     IRepository<Role> roles, IRepository<UserRole> userRoles, IRepository<Permission> permissions,
     IUnitOfWork unitOfWork, ITenantScope tenantScope, IAccessService access, IPasswordHasher hasher, ITokenService tokens,
-    IEmailSender email, IAuditLogService audit, IOptions<AppOptions> options, TimeProvider clock) : IAuthService
+    IEmailSender email, IAuditLogService audit, ISecurityEventService security, IOptions<AppOptions> options, TimeProvider clock) : IAuthService
 {
     private const string WrongCredentials = "The email or password is wrong.";
     private const string SessionEnded = "Your session has ended. Sign in again.";
@@ -133,6 +133,7 @@ public sealed class AuthService(
         if (!hasher.VerifyPassword(user.PasswordHash, password ?? string.Empty))
         {
             user.RecordFailedLogin(Now);
+            await security.RecordAccountAsync(user.IsLocked(Now) ? SecurityEvents.AccountLocked : SecurityEvents.SignInFailed, user.Id, ct);
             await unitOfWork.SaveChangesAsync(ct);
             throw new SignInException(WrongCredentials);
         }
@@ -157,7 +158,7 @@ public sealed class AuthService(
             if (!stored.IsActive(Now))
             {
                 // A replaced token used again was copied: end every session of the user. Saved even though the refresh is refused.
-                if (stored.ReplacedById is not null) await RevokeAllAsync(stored.UserId, ct);
+                if (stored.ReplacedById is not null && await RevokeAllAsync(stored.UserId, ct) > 0) await security.RecordAccountAsync(SecurityEvents.SessionsRevoked, stored.UserId, ct);
                 await unitOfWork.SaveChangesAsync(ct);
                 return null;
             }
@@ -230,6 +231,7 @@ public sealed class AuthService(
         reset.Use(Now);
         user.SetPassword(hasher.HashPassword(password));
         await RevokeAllAsync(user.Id, ct);
+        await security.RecordAccountAsync(SecurityEvents.PasswordReset, user.Id, ct);
         await unitOfWork.SaveChangesAsync(ct);
     }
 
@@ -241,6 +243,7 @@ public sealed class AuthService(
         PasswordPolicy.Check(newPassword, user.NormalizedEmail);
         user.SetPassword(hasher.HashPassword(newPassword));
         await RevokeAllAsync(userId, ct);
+        await security.RecordAccountAsync(SecurityEvents.PasswordChanged, userId, ct);
         await unitOfWork.SaveChangesAsync(ct);
     }
 
@@ -276,6 +279,7 @@ public sealed class AuthService(
             if (user.PasswordHash is null || !hasher.VerifyPassword(user.PasswordHash, password ?? string.Empty))
             {
                 user.RecordFailedLogin(Now);
+                await security.RecordAccountAsync(user.IsLocked(Now) ? SecurityEvents.AccountLocked : SecurityEvents.SignInFailed, user.Id, ct);
                 await unitOfWork.SaveChangesAsync(ct);
                 throw new SignInException("The password is wrong. Use the password of your existing account.");
             }
@@ -314,9 +318,12 @@ public sealed class AuthService(
     private async Task<User> RequireUserAsync(long userId, CancellationToken ct) =>
         await users.Query().FirstOrDefaultSafeAsync(u => u.Id == userId, ct) ?? throw new SignInException(SessionEnded);
 
-    private async Task RevokeAllAsync(long userId, CancellationToken ct)
+    /// <summary>The number of sessions that were still open.</summary>
+    private async Task<int> RevokeAllAsync(long userId, CancellationToken ct)
     {
-        foreach (var token in await refreshTokens.Query().Where(t => t.UserId == userId && t.RevokedAt == null).ToListSafeAsync(ct)) token.Revoke(Now);
+        var open = await refreshTokens.Query().Where(t => t.UserId == userId && t.RevokedAt == null).ToListSafeAsync(ct);
+        foreach (var token in open) token.Revoke(Now);
+        return open.Count;
     }
 
     private async Task<(string Raw, RefreshToken Token)> AddRefreshTokenAsync(long userId, long organizationId, string? ip, CancellationToken ct)
@@ -330,6 +337,7 @@ public sealed class AuthService(
 
     private async Task<AuthResult> StartSessionAsync(User user, long organizationId, string? ip, CancellationToken ct)
     {
+        await security.RecordSignInAsync(user.Id, organizationId, ct);
         var (raw, token) = await AddRefreshTokenAsync(user.Id, organizationId, ip, ct);
         return await BuildResultAsync(user, organizationId, raw, token.ExpiresAt, ct);
     }

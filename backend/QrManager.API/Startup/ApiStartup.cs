@@ -31,9 +31,11 @@ public static class ApiStartup
         services.AddOptions<AppOptions>().Bind(configuration.GetSection("App"))
             .Validate(o => builder.Environment.IsDevelopment() || o.HasPublicShortLink, "App:ShortLinkBaseUrl must be a public https address outside Development.")
             .Validate(o => o.ScanRetentionDays >= 0, "App:ScanRetentionDays can't be negative.")
+            .Validate(o => o.SecurityEventRetentionDays >= 0, "App:SecurityEventRetentionDays can't be negative.")
             .ValidateOnStart();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddScoped<IRequestContext, RequestContext>();
         services.AddSingleton<RefreshTokenCookie>();
         services.AddQrManagerApplication();
         services.AddQrManagerInfrastructure(configuration);

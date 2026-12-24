@@ -48,6 +48,9 @@ public static class TableMappings
         modelBuilder.Entity<ApiKeyScope>().ToTable("api_key_scopes").HasKey(x => new { x.ApiKeyId, x.ScopeCode });
 
         modelBuilder.Entity<AuditLog>().ToTable("audit_logs");
+        modelBuilder.Entity<SecurityEvent>().ToTable("security_events");
+        modelBuilder.Entity<WebhookEndpoint>().ToTable("webhook_endpoints");
+        modelBuilder.Entity<WebhookDelivery>().ToTable("webhook_deliveries");
         modelBuilder.Entity<AbuseReport>().ToTable("abuse_reports");
         modelBuilder.Entity<BlockedDomain>().ToTable("blocked_domains");
     }

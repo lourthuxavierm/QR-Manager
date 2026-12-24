@@ -14,4 +14,6 @@
 
 - [Templates](templates.md)
 - [API management](api-management.md)
+- [Webhooks](webhooks.md)
+- [Audit log](audit-log.md)
 - [Administration](administration.md)

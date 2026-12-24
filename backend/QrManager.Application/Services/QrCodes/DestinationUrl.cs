@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Sockets;
 using QrManager.Application.Common.Exceptions;
 using QrManager.Application.Common.Extensions;
 using QrManager.Application.Common.Interfaces;
@@ -21,7 +20,7 @@ public static class DestinationUrl
             throw new AppException("Only http and https links are allowed.");
         if (uri.UserInfo.Length > 0) throw new AppException("Remove the user name or password from the link.");
         if (uri.HostNameType == UriHostNameType.Dns && !uri.Host.Contains('.')) throw new AppException("Enter a full public link such as https://example.com.");
-        if (uri.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6 && IPAddress.TryParse(uri.Host.Trim('[', ']'), out var ip) && !IsPublic(ip))
+        if (uri.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6 && IPAddress.TryParse(uri.Host.Trim('[', ']'), out var ip) && !PublicAddress.IsPublic(ip))
             throw new AppException("Links to private network addresses are not allowed.");
         return uri.AbsoluteUri;
     }
@@ -31,15 +30,6 @@ public static class DestinationUrl
         var colon = text.IndexOf(':');
         // "shop.example:8080/x" is a host with a port; "javascript:x" and "data:x" are schemes.
         return colon > 0 && !text[..colon].Contains('.') && !text[..colon].Contains('/');
-    }
-
-    private static bool IsPublic(IPAddress address)
-    {
-        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
-        if (IPAddress.IsLoopback(address)) return false;
-        if (address.AddressFamily == AddressFamily.InterNetworkV6) return !(address.IsIPv6LinkLocal || address.IsIPv6UniqueLocal || address.IsIPv6SiteLocal || address.Equals(IPAddress.IPv6Any));
-        var b = address.GetAddressBytes();
-        return !(b[0] is 0 or 10 or 127 or >= 224 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254) || (b[0] == 100 && b[1] is >= 64 and <= 127));
     }
 }
 

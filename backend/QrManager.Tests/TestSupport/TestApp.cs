@@ -45,6 +45,10 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
         services.AddScoped(typeof(IRepository<>), typeof(InMemoryRepository<>));
         services.AddScoped<IUnitOfWork, InMemoryUnitOfWork>();
         services.AddScoped<IScanStore, InMemoryScanStore>();
+        services.AddScoped<IWebhookStore, InMemoryWebhookStore>();
+        services.AddScoped<IRetentionStore, InMemoryRetentionStore>();
+        services.AddSingleton<IWebhookSender>(WebhookReceiver);
+        services.AddSingleton<IRequestContext>(Request);
         services.AddSingleton<IEmailSender>(this);
         services.AddSingleton<ITokenService>(this);
         services.AddSingleton<IPasswordHasher>(this);
@@ -57,6 +61,8 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
     public InMemoryDatabase Database { get; } = new();
     public FakeCurrentUser Caller { get; } = new();
     public FakeClock Clock { get; } = new();
+    public FakeWebhookReceiver WebhookReceiver { get; } = new();
+    public FakeRequestContext Request { get; } = new();
     public List<SentEmail> Emails { get; } = [];
     public List<QueuedScan> Scans { get; } = [];
 

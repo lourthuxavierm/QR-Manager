@@ -11,6 +11,7 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA antony_qr TO qrmanager_app;
 -- History that the application may add to but not rewrite.
 REVOKE UPDATE, DELETE ON antony_qr.audit_logs, antony_qr.qr_scan_events FROM qrmanager_app;
 GRANT DELETE ON antony_qr.qr_scan_events TO qrmanager_app; -- scan retention
+REVOKE UPDATE ON antony_qr.security_events FROM qrmanager_app; -- DELETE stays for their retention
 REVOKE INSERT, UPDATE, DELETE ON antony_qr.permissions, antony_qr.subscription_plans, antony_qr.plan_entitlements FROM qrmanager_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA antony_qr GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO qrmanager_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA antony_qr GRANT USAGE, SELECT ON SEQUENCES TO qrmanager_app;

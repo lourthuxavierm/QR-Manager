@@ -6,6 +6,8 @@ using QrManager.Application.Services.Billing;
 using QrManager.Application.Services.Campaigns;
 using QrManager.Application.Services.Organizations;
 using QrManager.Application.Services.QrCodes;
+using QrManager.Application.Services.Security;
+using QrManager.Application.Services.Webhooks;
 using QrManager.Domain.Entities;
 using QrManager.Domain.Enums;
 using QrManager.Tests.TestSupport;
@@ -34,6 +36,9 @@ public sealed class TenantIsolationTests
         var job = await _app.Call<IBulkService, BulkResultDto>(b => b.RunAsync(Org, new("Job", "name,url\nA,example.com")));
         var key = await _app.Call<IApiKeyService, CreatedApiKeyDto>(k => k.CreateAsync(Org, new("Site", ["qr.view"])));
         var invoice = await _app.Call<IBillingService, InvoiceDto>(b => b.CheckoutAsync(Org, new("BUSINESS", BillingCycle.Monthly)));
+        var hook = (await _app.Call<IWebhookService, WebhookSecretDto>(w => w.CreateAsync(Org, new("https://hooks.example.com/a", ["qr_code.updated"])))).Webhook;
+        await _app.Call<IWebhookService>(w => w.SendTestAsync(Org, hook.Id));
+        var delivery = Assert.Single(_app.Database.Table<WebhookDelivery>());
         var role = _app.Database.Table<Role>().Single();
         var ravi = _app.Caller.UserId!.Value;
 
@@ -53,6 +58,12 @@ public sealed class TenantIsolationTests
         await NotFound<IBulkService>(b => b.DownloadAsync(Org, job.JobId!.Value, "svg"));
         await NotFound<IApiKeyService>(k => k.RevokeAsync(Org, key.Key.Id));
         await NotFound<IBillingService>(b => b.VoidInvoiceAsync(Org, invoice.Id));
+        await NotFound<IWebhookService>(w => w.UpdateAsync(Org, hook.Id, new("https://evil.example/a", ["qr_code.updated"])));
+        await NotFound<IWebhookService>(w => w.DeleteAsync(Org, hook.Id));
+        await NotFound<IWebhookService>(w => w.RotateSecretAsync(Org, hook.Id));
+        await NotFound<IWebhookService>(w => w.SendTestAsync(Org, hook.Id));
+        await NotFound<IWebhookService>(w => w.ListDeliveriesAsync(Org, hook.Id, new(), null));
+        await NotFound<IWebhookService>(w => w.SendAgainAsync(Org, hook.Id, delivery.Id));
         await NotFound<IAnalyticsService>(a => a.GetSummaryAsync(Org, new(QrCodeId: code.Id)));
         await NotFound<IMemberService>(m => m.SetStatusAsync(Org, ravi, MembershipStatus.Suspended));
         await NotFound<IMemberService>(m => m.InviteAsync(Org, new("new@example.com", role.Id)));
@@ -63,6 +74,11 @@ public sealed class TenantIsolationTests
         await NotFound<ICampaignService>(c => c.AddCodesAsync(Org, own.Id, [code.Id]));
 
         Assert.Empty((await _app.Call<IQrCodeService, PagedResult<QrCodeListItem>>(q => q.ListAsync(Org, new()))).Items);
+        var ownHook = (await _app.Call<IWebhookService, WebhookSecretDto>(w => w.CreateAsync(Org, new("https://hooks.example.com/b", ["qr_code.updated"])))).Webhook;
+        await NotFound<IWebhookService>(w => w.SendAgainAsync(Org, ownHook.Id, delivery.Id));
+        Assert.Equal(ownHook.Id, Assert.Single((await _app.Call<IWebhookService, WebhookListDto>(w => w.ListAsync(Org))).Webhooks).Id);
+        Assert.DoesNotContain((await _app.Call<IAuditLogService, PagedResult<AuditLogDto>>(a => a.ListAsync(Org, new(1, 100), new("webhook", hook.Id)))).Items, _ => true);
+
         Assert.Empty(await _app.Call<ITemplateService, IReadOnlyList<TemplateDto>>(t => t.ListAsync(Org)));
         Assert.Single(await _app.Call<IMemberService, IReadOnlyList<MemberDto>>(m => m.ListAsync(Org)));
     }
@@ -114,7 +130,7 @@ public sealed class TenantIsolationTests
         _app.ActAs(owner);
         await _app.Call<IMemberService>(m => m.SetStatusAsync(Org, member.Id, MembershipStatus.Suspended));
         _app.ActAs(member);
-        Assert.False((await _app.Call<Application.Services.Security.IAccessService, Application.Services.Security.AccessContext>(a => a.GetAsync())).Has("qr.view"));
+        Assert.False((await _app.Call<IAccessService, AccessContext>(a => a.GetAsync())).Has("qr.view"));
         await Assert.ThrowsAsync<SignInException>(() => _app.Call<IAuthService, AuthResult>(a => a.LoginAsync("ravi@example.com", TestApp.Password, null)));
     }
 
