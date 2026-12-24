@@ -10,5 +10,5 @@ export function useLinkToken(): string | null | undefined {
   return useSyncExternalStore(subscribe, () => new URLSearchParams(window.location.hash.slice(1)).get('token'), () => undefined);
 }
 
-/** Only a path on this site: "/x" but not "//evil.example" or "/\evil.example". */
-export const safePath = (value: string | null) => (value && /^\/(?![/\\])/.test(value) ? value : '/');
+/** Only a path on this site: "/x" but not "//evil.example", "/\evil.example" or one hidden behind a tab. */
+export const safePath = (value: string | null) => (value && /^\/(?![/\\])\S*$/.test(value) ? value : '/');

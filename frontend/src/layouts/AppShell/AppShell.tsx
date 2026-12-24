@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { useAuthStore } from '../../core/auth';
 import { useSessionStore } from '../../core/auth/sessionStore';
+import { RequiredTwoStep } from '../../features/account/components/RequiredTwoStep';
 import { EmptyState } from '../../shared/components/EmptyState/EmptyState';
 import { activeItem, canOpen, visibleNavigation } from '../navigation';
 import { AppErrorBoundary } from './AppErrorBoundary';
@@ -21,6 +22,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const permissions = useAuthStore((s) => s.permissionSet);
   const isPlatformAdmin = useAuthStore((s) => !!s.user?.isPlatformAdmin);
+  const mustSetUp = useAuthStore((s) => !!s.user?.twoStepRequired) && pathname !== '/account';
   const setOnlineStatus = useShellNetworkStore((s) => s.setOnlineStatus);
   const viewer = { permissions, isPlatformAdmin };
   const item = activeItem(pathname);
@@ -45,7 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Box component="main" sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
           <NetworkStatusBanner />
           <Box sx={{ px: { xs: 2, md: 3 }, py: { xs: 2, md: 3 }, maxWidth: 1440, mx: 'auto' }}>
-            {allowed
+            {mustSetUp ? <RequiredTwoStep /> : allowed
               ? <AppErrorBoundary key={pathname} scope="page">{children}</AppErrorBoundary>
               : <EmptyState title="You don’t have access to this page" description="Your role doesn’t include it. Ask an administrator if you need it." action={firstPage ? { label: `Go to ${firstPage.label}`, onClick: () => router.push(firstPage.href) } : undefined} />}
           </Box>

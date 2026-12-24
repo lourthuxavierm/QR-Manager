@@ -3,6 +3,7 @@ using QrManager.Application.Common.Exceptions;
 using QrManager.Application.Common.Extensions;
 using QrManager.Application.Common.Interfaces;
 using QrManager.Application.Common.Models;
+using QrManager.Application.Services.Auth;
 using QrManager.Application.Services.Billing;
 using QrManager.Application.Services.Security;
 using QrManager.Domain.Entities;
@@ -11,7 +12,7 @@ using QrManager.Domain.Enums;
 namespace QrManager.Application.Services.Organizations;
 
 public sealed record RoleAssignmentDto(long RoleId, string RoleName, long? BranchId, string? BranchName);
-public sealed record MemberDto(long UserId, string Name, string Email, bool IsOwner, MembershipStatus Status, DateTime? JoinedAt, DateTime? LastLoginAt, IReadOnlyList<RoleAssignmentDto> Roles);
+public sealed record MemberDto(long UserId, string Name, string Email, bool IsOwner, MembershipStatus Status, DateTime? JoinedAt, DateTime? LastLoginAt, IReadOnlyList<RoleAssignmentDto> Roles, bool TwoStepEnabled);
 public sealed record InvitationDto(long Id, string Email, string RoleName, string? BranchName, DateTime ExpiresAt, bool Expired);
 public sealed record AssignmentRequest(long RoleId, long? BranchId = null);
 public sealed record InviteMemberRequest(string Email, long RoleId, long? BranchId = null);
@@ -30,6 +31,8 @@ public interface IMemberService
     Task SetRolesAsync(long organizationId, long userId, SetRolesRequest request, CancellationToken ct = default);
     Task SetStatusAsync(long organizationId, long userId, MembershipStatus status, CancellationToken ct = default);
     Task TransferOwnershipAsync(long organizationId, long toUserId, CancellationToken ct = default);
+    /// <summary>Turns off the two-step verification of a member who lost their phone and recovery codes.</summary>
+    Task ResetTwoStepAsync(long organizationId, long userId, CancellationToken ct = default);
     Task<IReadOnlyList<PermissionDto>> ListPermissionsAsync(CancellationToken ct = default);
     Task<IReadOnlyList<RoleDto>> ListRolesAsync(long organizationId, CancellationToken ct = default);
     Task<RoleDto> SaveRoleAsync(long organizationId, long? id, SaveRoleRequest request, CancellationToken ct = default);
@@ -41,7 +44,7 @@ public sealed class MemberService(
     IRepository<OrganizationMembership> memberships, IRepository<User> users, IRepository<OrganizationInvitation> invitations, IRepository<Organization> organizations,
     IRepository<Role> roles, IRepository<UserRole> userRoles, IRepository<RolePermission> rolePermissions, IRepository<Permission> permissions,
     IRepository<Branch> branches, IUnitOfWork unitOfWork, IEntitlementService entitlements, IAccessService access, IAuditLogService audit,
-    IEmailSender email, IOptions<AppOptions> options, TimeProvider clock) : IMemberService
+    IEmailSender email, IOptions<AppOptions> options, TimeProvider clock, ITwoStepService twoStep) : IMemberService
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -58,7 +61,7 @@ public sealed class MemberService(
             var user = people[m.UserId];
             return new MemberDto(user.Id, user.DisplayName, user.Email, m.IsOwner, m.MembershipStatus, m.JoinedAt, user.LastLoginAt,
                 [.. assignments.Where(a => a.UserId == user.Id && roleNames.ContainsKey(a.RoleId))
-                    .Select(a => new RoleAssignmentDto(a.RoleId, roleNames[a.RoleId], a.BranchId, a.BranchId is { } b ? branchNames.GetValueOrDefault(b) : null))]);
+                    .Select(a => new RoleAssignmentDto(a.RoleId, roleNames[a.RoleId], a.BranchId, a.BranchId is { } b ? branchNames.GetValueOrDefault(b) : null))], user.MfaEnabled);
         }).OrderByDescending(m => m.IsOwner).ThenBy(m => m.Name)];
     }
 
@@ -149,12 +152,23 @@ public sealed class MemberService(
         {
             var from = await FindMemberAsync(organizationId, ownerId, ct);
             var to = await FindMemberAsync(organizationId, toUserId, ct);
+            if (await organizations.Query().AnySafeAsync(o => o.Id == organizationId && o.RequireTwoStep, ct) && !await users.Query().AnySafeAsync(u => u.Id == toUserId && u.MfaEnabled, ct))
+                throw new AppException("Your organization requires two-step verification. The new owner must turn it on first.");
             from.GiveUpOwnership();
             await unitOfWork.SaveChangesAsync(ct);
             to.ReceiveOwnership();
             await audit.RecordAsync(organizationId, "organization.ownership_transferred", "organization", organizationId, new { ownerUserId = ownerId }, new { ownerUserId = toUserId }, ct: ct);
             return await unitOfWork.SaveChangesAsync(ct);
         }, $"owner:{organizationId}", ct);
+    }
+
+    public async Task ResetTwoStepAsync(long organizationId, long userId, CancellationToken ct = default)
+    {
+        if ((await access.GetAsync(ct)).UserId == userId) throw new AppException("Change your own two-step verification under My account.");
+        await FindMemberAsync(organizationId, userId, ct);
+        var held = await userRoles.Query().Where(r => r.OrganizationId == organizationId && r.UserId == userId).ToListSafeAsync(ct);
+        await CheckAssignmentsAsync(organizationId, [.. held.Select(r => new AssignmentRequest(r.RoleId, r.BranchId))], ct, removing: true);
+        await twoStep.ResetMemberAsync(organizationId, userId, ct);
     }
 
     public async Task<IReadOnlyList<PermissionDto>> ListPermissionsAsync(CancellationToken ct = default) =>

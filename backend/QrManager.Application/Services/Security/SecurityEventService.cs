@@ -45,6 +45,9 @@ public interface ISecurityEventService
     /// </summary>
     Task RecordAccountAsync(string type, long userId, CancellationToken ct = default);
 
+    /// <summary>A wrong password or code, after <see cref="User.RecordFailedLogin"/> counted it.</summary>
+    Task RecordFailureAsync(User user, CancellationToken ct = default);
+
     /// <summary>A known key was refused. At most one row an hour for each key, so a forgotten system can't fill the table.</summary>
     Task RecordRefusedKeyAsync(ApiKey key, string reason, CancellationToken ct = default);
 
@@ -66,6 +69,9 @@ public sealed class SecurityEventService(IRepository<SecurityEvent> events, IRep
         // The full record, for the platform only.
         if (ids.Count != 1) await AddAsync(type, null, userId, true, ct);
     }
+
+    public Task RecordFailureAsync(User user, CancellationToken ct = default) =>
+        RecordAccountAsync(user.IsLocked(Now) ? SecurityEvents.AccountLocked : SecurityEvents.SignInFailed, user.Id, ct);
 
     public async Task RecordRefusedKeyAsync(ApiKey key, string reason, CancellationToken ct = default)
     {

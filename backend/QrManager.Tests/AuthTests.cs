@@ -9,7 +9,8 @@ public sealed class AuthTests
 {
     private readonly TestApp _app = new();
 
-    private Task<AuthResult> Login(string password = TestApp.Password) => _app.Call<IAuthService, AuthResult>(a => a.LoginAsync("Asha@Example.com", password, null));
+    private async Task<AuthResult> Login(string password = TestApp.Password) =>
+        (await _app.Call<IAuthService, SignInResult>(a => a.LoginAsync("Asha@Example.com", password, null))).RequireSession();
     private Task<AuthResult> Refresh(string token) => _app.Call<IAuthService, AuthResult>(a => a.RefreshAsync(token, null));
 
     [Fact]
@@ -87,8 +88,8 @@ public sealed class AuthTests
         var role = _app.Database.Table<Role>().Single(r => r.OrganizationId == asha.OrganizationId);
         await _app.Call<Application.Services.Organizations.IMemberService>(m => m.InviteAsync(asha.OrganizationId, new("ravi@example.com", role.Id)));
         var token = _app.Emails[^1].Token;
-        await Assert.ThrowsAsync<SignInException>(() => _app.Call<IAuthService, AuthResult>(a => a.AcceptInvitationAsync(token, null, "attacker-password", null)));
-        var joined = await _app.Call<IAuthService, AuthResult>(a => a.AcceptInvitationAsync(token, null, TestApp.Password, null));
-        Assert.Equal(2, joined.User.Organizations.Count);
+        await Assert.ThrowsAsync<SignInException>(() => _app.Call<IAuthService, SignInResult>(a => a.AcceptInvitationAsync(token, null, "attacker-password", null)));
+        var joined = await _app.Call<IAuthService, SignInResult>(a => a.AcceptInvitationAsync(token, null, TestApp.Password, null));
+        Assert.Equal(2, joined.RequireSession().User.Organizations.Count);
     }
 }

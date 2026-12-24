@@ -35,3 +35,5 @@ public enum AuditActorType { User, ApiKey, Staff, System }
 public enum SecuritySeverity { Info, Low, Medium, High, Critical }
 
 public enum AbuseReviewStatus { Open, UnderReview, Actioned, Rejected, Closed }
+
+public enum ExternalSignInPurpose { SignIn, Link }

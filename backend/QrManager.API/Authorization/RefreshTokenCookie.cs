@@ -1,7 +1,11 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using QrManager.Application.Services.Auth;
 
 namespace QrManager.API.Authorization;
+
+/// <summary>The body of every sign-in answer: a session, or only <c>TwoStep</c> when a code is still needed.</summary>
+public sealed record SessionBody(string? AccessToken, DateTime? ExpiresAt, string? RefreshToken, SessionUserDto? User, TwoStepChallengeDto? TwoStep = null);
 
 /// <summary>
 /// Refresh-token transport for the web app: an HttpOnly, Secure cookie the browser sends to the API and page
@@ -55,6 +59,12 @@ public sealed class RefreshTokenCookie
         context.Response.Cookies.Append(CookieName, refreshToken, Options(expiresAt));
         return string.Empty;
     }
+
+    public SessionBody Send(HttpContext context, AuthResult session) =>
+        new(session.AccessToken, session.ExpiresAt, Issue(context, session.RefreshToken, session.RefreshTokenExpiresAt), session.User);
+
+    public SessionBody Send(HttpContext context, SignInResult result) =>
+        result.Session is { } session ? Send(context, session) : new SessionBody(null, null, null, null, result.TwoStep);
 
     public void Clear(HttpContext context) =>
         context.Response.Cookies.Delete(CookieName, Options(expiresAt: null));

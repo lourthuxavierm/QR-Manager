@@ -15,6 +15,11 @@ public static class TableMappings
         modelBuilder.Entity<RefreshToken>().ToTable("refresh_tokens");
         modelBuilder.Entity<SignupRequest>().ToTable("signup_requests");
         modelBuilder.Entity<PasswordResetToken>().ToTable("password_reset_tokens");
+        modelBuilder.Entity<UserAuthenticator>().ToTable("user_authenticators");
+        modelBuilder.Entity<UserRecoveryCode>().ToTable("user_recovery_codes");
+        modelBuilder.Entity<UserExternalLogin>().ToTable("user_external_logins");
+        modelBuilder.Entity<ExternalSignIn>().ToTable("external_sign_ins");
+        modelBuilder.Entity<SignInChallenge>().ToTable("sign_in_challenges");
         modelBuilder.Entity<Organization>().ToTable("organizations");
         modelBuilder.Entity<OrganizationMembership>().ToTable("organization_users");
         modelBuilder.Entity<OrganizationInvitation>().ToTable("organization_invitations");

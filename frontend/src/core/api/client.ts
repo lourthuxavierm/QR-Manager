@@ -15,6 +15,13 @@ export interface SessionResponse {
   user: SessionUser;
 }
 
+/** Answer to a first sign-in step: a session, or a challenge that needs a code. */
+export interface SignInResponse {
+  accessToken: string | null;
+  user: SessionUser | null;
+  twoStep?: { token: string; expiresAt: string } | null;
+}
+
 export const apiClient = axios.create({
   baseURL: ENV.API_BASE_URL,
   // The refresh token is an HttpOnly cookie. The custom header asks the server to keep it out of response bodies and
@@ -25,7 +32,7 @@ export const apiClient = axios.create({
 });
 
 /** A 401 from these means "wrong credentials" or "no session", not "access token expired". */
-const NO_REFRESH = ['/auth/refresh', '/auth/logout', '/auth/login', '/auth/signup', '/auth/invitations'];
+const NO_REFRESH = ['/auth/refresh', '/auth/logout', '/auth/login', '/auth/signup', '/auth/invitations', '/auth/providers', '/auth/google/start', '/auth/google/complete'];
 
 const isSessionCall = (url?: string) => NO_REFRESH.some((path) => url?.startsWith(path));
 
@@ -95,6 +102,9 @@ apiClient.interceptors.response.use(
     }
 
     const body = await readBody(error.response?.data);
+    // The owner turned the requirement on while this tab was open: show the setup screen.
+    const { user, setUser } = useAuthStore.getState();
+    if (user && !user.twoStepRequired && body?.errors?.[0] === 'TWO_STEP_REQUIRED') setUser({ ...user, twoStepRequired: true, permissions: [] });
     const fallback = status === undefined ? 'The server can’t be reached. Check your connection and try again.' : 'Something went wrong. Try again.';
     throw new ApiRequestError(body?.message || fallback, status, body);
   },

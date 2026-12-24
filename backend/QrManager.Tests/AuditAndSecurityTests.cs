@@ -22,7 +22,7 @@ public sealed class AuditAndSecurityTests
     private Task<PagedResult<AuditLogDto>> List(AuditFilter? filter = null) => _app.Call<IAuditLogService, PagedResult<AuditLogDto>>(a => a.ListAsync(Org, new(1, 100), filter ?? new()));
     private Task<PagedResult<SecurityEventDto>> Security() => _app.Call<ISecurityEventService, PagedResult<SecurityEventDto>>(s => s.ListAsync(Org, new(1, 100)));
     private Task Rename(string name) => _app.Call<IOrganizationService, OrganizationDto>(o => o.UpdateAsync(Org, new(name, null, null, "Asia/Kolkata")));
-    private Task<AuthResult> Login(string email, string password) => _app.Call<IAuthService, AuthResult>(a => a.LoginAsync(email, password, null));
+    private async Task<AuthResult> Login(string email, string password) => (await _app.Call<IAuthService, SignInResult>(a => a.LoginAsync(email, password, null))).RequireSession();
 
     [Fact]
     public async Task The_address_is_kept_for_people_only_and_shown_only_with_the_extended_log()
@@ -138,7 +138,7 @@ public sealed class AuditAndSecurityTests
         var asha = await _app.SignUpAsync("asha@example.com", "Asha Stores", "ENTERPRISE");
         var role = await _app.Call<IMemberService, RoleDto>(m => m.SaveRoleAsync(Org, null, new("Reader", null, ["qr.view"])));
         await _app.Call<IMemberService>(m => m.InviteAsync(Org, new("ravi@example.com", role.Id)));
-        await _app.Call<IAuthService, AuthResult>(a => a.AcceptInvitationAsync(_app.Emails[^1].Token, null, TestApp.Password, null));
+        await _app.Call<IAuthService, SignInResult>(a => a.AcceptInvitationAsync(_app.Emails[^1].Token, null, TestApp.Password, null));
 
         await Login("ravi@example.com", TestApp.Password); // opens Ravi Traders, his first organization
         await Assert.ThrowsAsync<SignInException>(() => Login("ravi@example.com", "wrong"));

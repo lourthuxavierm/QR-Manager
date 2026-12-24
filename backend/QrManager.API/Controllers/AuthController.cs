@@ -5,6 +5,7 @@ using QrManager.API.Authorization;
 using QrManager.API.Startup;
 using QrManager.Application.Common.Exceptions;
 using QrManager.Application.Services.Auth;
+using SignInResult = QrManager.Application.Services.Auth.SignInResult;
 
 namespace QrManager.API.Controllers;
 
@@ -17,11 +18,12 @@ public sealed record TokenBody(string Token);
 public sealed record AcceptInvitationBody(string Token, string Password, string? Name = null);
 public sealed record ChangePasswordBody(string CurrentPassword, string NewPassword);
 public sealed record RenameBody(string Name);
-public sealed record SwitchOrganizationBody(long OrganizationId);
+public sealed record SwitchOrganizationBody(long OrganizationId, string? RefreshToken = null);
+public sealed record TwoStepSignInBody(string Token, string Code);
 
 [Route("api/v1/auth")]
 [EnableRateLimiting(RateLimits.SignIn)]
-public sealed class AuthController(IAuthService auth, RefreshTokenCookie cookie) : BaseApiController
+public sealed class AuthController(IAuthService auth, ITwoStepService twoStep, RefreshTokenCookie cookie) : BaseApiController
 {
     [AllowAnonymous, HttpPost("signup")]
     public async Task<IActionResult> Signup(SignupRequestBody body, CancellationToken ct)
@@ -34,7 +36,11 @@ public sealed class AuthController(IAuthService auth, RefreshTokenCookie cookie)
     public async Task<IActionResult> ConfirmSignup(TokenPasswordBody body, CancellationToken ct) => Session(await auth.ConfirmSignupAsync(body.Token, body.Password, ClientIp, ct));
 
     [AllowAnonymous, HttpPost("login")]
-    public async Task<IActionResult> Login(LoginBody body, CancellationToken ct) => Session(await auth.LoginAsync(body.Email, body.Password, ClientIp, ct));
+    public async Task<IActionResult> Login(LoginBody body, CancellationToken ct) => SignIn(await auth.LoginAsync(body.Email, body.Password, ClientIp, ct));
+
+    /// <summary>The second step: the challenge of the first one with a code from the authenticator app or a recovery code.</summary>
+    [AllowAnonymous, HttpPost("login/two-step")]
+    public async Task<IActionResult> CompleteLogin(TwoStepSignInBody body, CancellationToken ct) => Session(await twoStep.CompleteSignInAsync(body.Token, body.Code, ClientIp, ct));
 
     [AllowAnonymous, HttpPost("refresh"), EnableRateLimiting(RateLimits.Session)]
     public async Task<IActionResult> Refresh(RefreshBody body, CancellationToken ct)
@@ -77,9 +83,9 @@ public sealed class AuthController(IAuthService auth, RefreshTokenCookie cookie)
     public async Task<IActionResult> PreviewInvitation(TokenBody body, CancellationToken ct) => OkResponse(await auth.PreviewInvitationAsync(body.Token, ct));
 
     [AllowAnonymous, HttpPost("invitations/accept")]
-    public async Task<IActionResult> AcceptInvitation(AcceptInvitationBody body, CancellationToken ct) => Session(await auth.AcceptInvitationAsync(body.Token, body.Name, body.Password, ClientIp, ct));
+    public async Task<IActionResult> AcceptInvitation(AcceptInvitationBody body, CancellationToken ct) => SignIn(await auth.AcceptInvitationAsync(body.Token, body.Name, body.Password, ClientIp, ct));
 
-    [RequireMember, HttpGet("me"), DisableRateLimiting]
+    [RequireMember(AllowWithoutTwoStep = true), HttpGet("me"), DisableRateLimiting]
     public async Task<IActionResult> Me(CancellationToken ct) => OkResponse(await auth.GetSessionAsync(UserId, OrgId, ct));
 
     [RequireMember, HttpPut("me")]
@@ -91,7 +97,7 @@ public sealed class AuthController(IAuthService auth, RefreshTokenCookie cookie)
 
     [HttpPost("switch-organization")]
     public async Task<IActionResult> SwitchOrganization(SwitchOrganizationBody body, CancellationToken ct) =>
-        Session(await auth.SwitchOrganizationAsync(UserId, body.OrganizationId, RefreshTokenCookie.Read(Request), ClientIp, ct));
+        Session(await auth.SwitchOrganizationAsync(UserId, body.OrganizationId, RefreshTokenCookie.Read(Request, body.RefreshToken), ClientIp, ct));
 
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword(ChangePasswordBody body, CancellationToken ct)
@@ -101,6 +107,6 @@ public sealed class AuthController(IAuthService auth, RefreshTokenCookie cookie)
         return Done("Your password was changed. Sign in again on every device.");
     }
 
-    private IActionResult Session(AuthResult result) =>
-        OkResponse(new { result.AccessToken, result.ExpiresAt, RefreshToken = cookie.Issue(HttpContext, result.RefreshToken, result.RefreshTokenExpiresAt), result.User });
+    private IActionResult Session(AuthResult result) => OkResponse(cookie.Send(HttpContext, result));
+    private IActionResult SignIn(SignInResult result) => OkResponse(cookie.Send(HttpContext, result));
 }

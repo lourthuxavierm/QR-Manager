@@ -26,6 +26,12 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IEntitlementService, EntitlementService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ISessionService, SessionService>();
+        services.AddScoped<IAccountProvisioner, AccountProvisioner>();
+        services.AddScoped<ISecurityNotices, SecurityNotices>();
+        services.AddScoped<ITwoStepService, TwoStepService>();
+        services.AddScoped<IExternalSignInService, ExternalSignInService>();
+        services.AddScoped<IDailyTask, ExpiredSignInCleanup>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<IMemberService, MemberService>();
         services.AddScoped<IDestinationPolicy, DestinationPolicy>();

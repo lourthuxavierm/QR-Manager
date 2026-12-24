@@ -15,7 +15,7 @@ import { SecurityEvents } from '../components/SecurityEvents';
 import { dayStart, describeValues } from '../values';
 
 /** The first part of an action code. */
-const GROUPS = [['qr', 'QR codes'], ['campaign', 'Campaigns'], ['bulk', 'Bulk generation'], ['template', 'Templates'], ['branch', 'Branches'], ['member', 'Members'], ['role', 'Roles'], ['organization', 'Organization'], ['domain', 'Domains'], ['branding', 'Branding'], ['billing', 'Billing'], ['api_key', 'API keys'], ['webhook', 'Webhooks'], ['audit', 'Audit log']];
+const GROUPS = [['qr', 'QR codes'], ['campaign', 'Campaigns'], ['bulk', 'Bulk generation'], ['template', 'Templates'], ['branch', 'Branches'], ['member', 'Members'], ['account', 'Sign-in security'], ['role', 'Roles'], ['organization', 'Organization'], ['domain', 'Domains'], ['branding', 'Branding'], ['billing', 'Billing'], ['api_key', 'API keys'], ['webhook', 'Webhooks'], ['audit', 'Audit log']];
 
 export function AuditLogPage() {
   const [tab, setTab] = useState('changes');

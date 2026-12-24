@@ -24,6 +24,7 @@ export function MembersPage() {
   const invitations = useInvitations();
   const status = useSave({ save: ({ id, next }: { id: number; next: 'active' | 'suspended' | 'left' }) => organizationApi.setMemberStatus(id, next), refresh: ['members', 'roles'] });
   const transfer = useSave({ save: (id: number) => organizationApi.transferOwnership(id), refresh: ['members'], onDone: () => window.location.reload() });
+  const reset = useSave({ save: (id: number) => organizationApi.resetTwoStep(id), refresh: ['members'] });
   const revoke = useSave({ save: (id: number) => organizationApi.revokeInvitation(id), refresh: ['members'] });
 
   return (
@@ -33,11 +34,13 @@ export function MembersPage() {
         { id: 'name', label: 'Name', sortable: true, sortValue: (m) => m.name, render: (m) => <><Typography variant="body2" sx={{ fontWeight: 600 }}>{m.name}{m.userId === me?.id ? ' (you)' : ''}</Typography><Typography variant="body2" color="textSecondary">{m.email}</Typography></> },
         { id: 'roles', label: 'Roles', exportValue: (m) => m.roles.map((r) => r.roleName).join('; '), render: (m) => <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>{m.isOwner ? <Chip size="small" color="primary" label="Owner" /> : m.roles.map((r) => <Chip key={`${r.roleId}-${r.branchId}`} size="small" label={r.branchName ? `${r.roleName}, ${r.branchName}` : r.roleName} />)}</Box> },
         { id: 'status', label: 'Status', sortValue: (m) => m.status, render: (m) => <StatusChip status={m.status} /> },
+        { id: 'two-step', label: 'Two-step', sortValue: (m) => (m.twoStepEnabled ? 1 : 0), exportValue: (m) => (m.twoStepEnabled ? 'On' : 'Off'), render: (m) => (m.twoStepEnabled ? 'On' : 'Off') },
         { id: 'login', label: 'Last sign-in', sortValue: (m) => m.lastLoginAt, render: (m) => formatDateTime(m.lastLoginAt) },
         ...(canManage || me?.isOwner ? [{ id: 'actions', label: 'Actions', align: 'right' as const, render: (m: Member) => m.isOwner || m.userId === me?.id ? null : <RowActions row={m} actions={[
           { label: 'Roles', permission: 'users.manage', onClick: setOpen },
           { label: 'Suspend', permission: 'users.manage', color: 'warning', hidden: (x) => x.status !== 'active', onClick: (x) => status.mutateAsync({ id: x.userId, next: 'suspended' }), successMessage: 'Member suspended.', confirm: { title: 'Suspend this member?', message: 'They lose access at once. You can activate them again.' } },
           { label: 'Activate', permission: 'users.manage', hidden: (x) => x.status !== 'suspended', onClick: (x) => status.mutateAsync({ id: x.userId, next: 'active' }), successMessage: 'Member activated.' },
+          { label: 'Reset two-step', permission: 'users.manage', color: 'warning', hidden: (x) => !x.twoStepEnabled, onClick: (x) => reset.mutateAsync(x.userId), successMessage: 'Two-step verification was reset.', confirm: { title: 'Reset two-step verification?', message: (x) => `Only do this if you are sure that ${x.name} lost their phone and recovery codes: speak to them first. They are signed out everywhere and can sign in without a code until they set it up again. We will email them.`, confirmLabel: 'Reset' } },
           { label: 'Make owner', hidden: (x) => !me?.isOwner || x.status !== 'active', onClick: (x) => transfer.mutateAsync(x.userId), confirm: { title: 'Transfer ownership?', message: (x) => `${x.name} becomes the owner. You keep your roles, but only ${x.name} can transfer ownership back.`, confirmLabel: 'Transfer' } },
           { label: 'Remove', permission: 'users.manage', color: 'error', onClick: (x) => status.mutateAsync({ id: x.userId, next: 'left' }), successMessage: 'Member removed.', confirm: { title: 'Remove this member?', message: (x) => `${x.name} loses access. The QR codes they made stay.` } },
         ]} /> }] : []),

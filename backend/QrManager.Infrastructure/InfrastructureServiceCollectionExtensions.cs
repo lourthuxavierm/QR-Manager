@@ -35,6 +35,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IRetentionStore, RetentionStore>();
 
         services.AddSingleton<ITokenService, JwtTokenService>();
+        services.AddGoogleIdentityProvider();
         services.AddSingleton<IQrMatrixEncoder, QrCoderMatrixEncoder>();
         return services.AddQrManagerCoreServices(configuration);
     }

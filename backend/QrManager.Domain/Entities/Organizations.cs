@@ -15,12 +15,16 @@ public sealed class Organization : MasterEntity
     public string? TaxIdentifier { get; private set; }
     public string DefaultCurrency { get; private set; } = "INR";
     public string Timezone { get; private set; } = "Asia/Kolkata";
+    /// <summary>Members without two-step verification can't use this organization's data.</summary>
+    public bool RequireTwoStep { get; private set; }
 
     public static Organization Create(string name, string slugSuffix)
     {
         var clean = Guard.Required(name, 200, "Organization name");
         return new Organization { Name = clean, Slug = $"{Slugify(clean)}-{slugSuffix}" };
     }
+
+    public void SetTwoStepRequirement(bool required) => RequireTwoStep = required;
 
     public void UpdateProfile(string name, string? legalName, string? taxIdentifier, string timezone)
     {

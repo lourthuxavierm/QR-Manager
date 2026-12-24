@@ -62,6 +62,7 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
         services.AddSingleton<ISecretProtector>(this);
         services.AddSingleton<IPaymentGateway>(Gateway);
         services.AddSingleton<IDnsLookup>(Dns);
+        services.AddSingleton<IExternalIdentityProvider>(Google);
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 
@@ -72,6 +73,7 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
     public FakeDns Dns { get; } = new();
     public FakeWebhookReceiver WebhookReceiver { get; } = new();
     public FakeRequestContext Request { get; } = new();
+    public FakeIdentityProvider Google { get; } = new();
     public List<SentEmail> Emails { get; } = [];
     /// <summary>Makes the mail server refuse the addresses it returns true for.</summary>
     public Func<string, bool> RefusesEmail { get; set; } = _ => false;
@@ -114,7 +116,7 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
         var role = await Call<Application.Services.Organizations.IMemberService, Application.Services.Organizations.RoleDto>(m =>
             m.SaveRoleAsync(organization, null, new($"Role {email}", null, [.. permissions])));
         await Call<Application.Services.Organizations.IMemberService>(m => m.InviteAsync(organization, new(email, role.Id, branchId)));
-        var user = (await Call<IAuthService, AuthResult>(a => a.AcceptInvitationAsync(Emails[^1].Token, "Ravi Das", Password, null))).User;
+        var user = (await Call<IAuthService, SignInResult>(a => a.AcceptInvitationAsync(Emails[^1].Token, "Ravi Das", Password, null))).RequireSession().User;
         ActAs(user);
         return user;
     }

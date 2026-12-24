@@ -10,13 +10,16 @@ import { signOut } from '../../../core/auth/session';
 import { PageHeader } from '../../../shared/components/PageHeader/PageHeader';
 import { ErrorNotice } from '../../../shared/components/PlanNotice/PlanNotice';
 import { useSave } from '../../../shared/hooks/useSave';
-
-const cardSx = { p: { xs: 2, md: 3 }, borderRadius: 2, maxWidth: 560, display: 'grid', gap: 2, mb: 3 };
+import { GoogleCard } from '../components/GoogleCard';
+import { TwoStepCard } from '../components/TwoStepCard';
+import { cardSx, useTwoStep } from '../api';
+import { SetPasswordNotice } from '../components/SetPasswordNotice';
 
 export function AccountPage() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user)!;
   const setUser = useAuthStore((s) => s.setUser);
+  const hasPassword = useTwoStep().data?.hasPassword ?? true;
   const [name, setName] = useState(user.name);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -31,13 +34,15 @@ export function AccountPage() {
         <TextField label="Name" required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} slotProps={{ htmlInput: { maxLength: 200 } }} />
         <Box><Button type="submit" variant="contained" disabled={rename.isPending || name.trim() === user.name}>Save name</Button></Box>
       </Paper>
-      <Paper variant="outlined" component="form" onSubmit={(e) => { e.preventDefault(); change.mutate(); }} sx={cardSx}>
+      {hasPassword ? <Paper variant="outlined" component="form" onSubmit={(e) => { e.preventDefault(); change.mutate(); }} sx={cardSx}>
         <Typography variant="h5" component="h2">Password</Typography>
         <ErrorNotice error={change.error} />
         <TextField type="password" label="Current password" required autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
         <TextField type="password" label="New password" required autoComplete="new-password" helperText="At least 10 characters. You will sign in again on every device." value={next} onChange={(e) => setNext(e.target.value)} />
         <Box><Button type="submit" variant="contained" disabled={change.isPending}>Change password</Button></Box>
-      </Paper>
+      </Paper> : <Paper variant="outlined" sx={cardSx}><Typography variant="h5" component="h2">Password</Typography><SetPasswordNotice /></Paper>}
+      <TwoStepCard />
+      <GoogleCard />
     </>
   );
 }
