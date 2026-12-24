@@ -4,6 +4,7 @@ using QrManager.Application.Services.Analytics;
 using QrManager.Application.Services.Auth;
 using QrManager.Application.Services.Billing;
 using QrManager.Application.Services.Campaigns;
+using QrManager.Application.Services.Notifications;
 using QrManager.Application.Services.Organizations;
 using QrManager.Application.Services.Platform;
 using QrManager.Application.Services.QrCodes;
@@ -34,6 +35,10 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IBillingService, BillingService>();
         services.AddScoped<IApiKeyService, ApiKeyService>();
         services.AddScoped<IPlatformService, PlatformService>();
+        services.AddScoped<IApiUsageService, ApiUsageService>();
+        services.AddScoped<IReminderSettingsService, ReminderSettingsService>();
+        services.AddScoped<IDailyTask, ReminderTask>();
+        services.AddScoped<IDailyTask, ApiUsageRetentionTask>();
         return services;
     }
 }

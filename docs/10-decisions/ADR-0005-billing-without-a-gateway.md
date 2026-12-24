@@ -14,4 +14,4 @@
 ## Open
 
 - Payment gateway. Prices and limits are the case study's examples and need validation.
-- Credit for unused time on an upgrade, and reminder emails before a plan ends.
+- Credit for unused time on an upgrade.

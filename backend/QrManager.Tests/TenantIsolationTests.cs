@@ -4,6 +4,7 @@ using QrManager.Application.Services.Analytics;
 using QrManager.Application.Services.Auth;
 using QrManager.Application.Services.Billing;
 using QrManager.Application.Services.Campaigns;
+using QrManager.Application.Services.Notifications;
 using QrManager.Application.Services.Organizations;
 using QrManager.Application.Services.QrCodes;
 using QrManager.Domain.Entities;
@@ -65,6 +66,22 @@ public sealed class TenantIsolationTests
         Assert.Empty((await _app.Call<IQrCodeService, PagedResult<QrCodeListItem>>(q => q.ListAsync(Org, new()))).Items);
         Assert.Empty(await _app.Call<ITemplateService, IReadOnlyList<TemplateDto>>(t => t.ListAsync(Org)));
         Assert.Single(await _app.Call<IMemberService, IReadOnlyList<MemberDto>>(m => m.ListAsync(Org)));
+    }
+
+    [Fact]
+    public async Task Another_organizations_api_usage_and_reminder_choices_are_invisible()
+    {
+        await _app.SignUpAsync("ravi@example.com", "Ravi Traders", "PROFESSIONAL");
+        var key = (await _app.Call<IApiKeyService, CreatedApiKeyDto>(k => k.CreateAsync(Org, new("Site", ["qr.view"])))).Key.Id;
+        await _app.Call<IApiUsageService>(u => u.SaveAsync([new(Org, key, "GET", "/api/v1/qr-codes", 200, 5, null, _app.Clock.Now.UtcDateTime)]));
+        await _app.Call<IReminderSettingsService, ReminderSettingsDto>(r => r.UpdateAsync(Org, new(false, false, false, false)));
+
+        await _app.SignUpAsync("asha@example.com", "Asha Stores", "PROFESSIONAL");
+        await NotFound<IApiUsageService>(u => u.ListAsync(Org, new(ApiKeyId: key)));
+        await NotFound<IApiUsageService>(u => u.GetSummaryAsync(Org, new(ApiKeyId: key)));
+        Assert.Empty((await _app.Call<IApiUsageService, PagedResult<ApiCallDto>>(u => u.ListAsync(Org, new()))).Items);
+        Assert.Equal(0, (await _app.Call<IApiUsageService, ApiUsageSummary>(u => u.GetSummaryAsync(Org, new()))).Requests);
+        Assert.Equal(new ReminderSettingsDto(), await _app.Call<IReminderSettingsService, ReminderSettingsDto>(r => r.GetAsync(Org)));
     }
 
     [Fact]

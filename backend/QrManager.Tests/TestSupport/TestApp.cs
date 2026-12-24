@@ -3,6 +3,8 @@ using QrManager.Application;
 using QrManager.Application.Common.Interfaces;
 using QrManager.Application.Common.Models;
 using QrManager.Application.Services.Auth;
+using QrManager.Application.Services.Billing;
+using QrManager.Application.Services.Notifications;
 using QrManager.Domain.Entities;
 using QrManager.Domain.Enums;
 
@@ -45,6 +47,8 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
         services.AddScoped(typeof(IRepository<>), typeof(InMemoryRepository<>));
         services.AddScoped<IUnitOfWork, InMemoryUnitOfWork>();
         services.AddScoped<IScanStore, InMemoryScanStore>();
+        services.AddSingleton<IReminderLedger, InMemoryReminderLedger>();
+        services.AddScoped<IApiUsageCleaner, InMemoryApiUsageCleaner>();
         services.AddSingleton<IEmailSender>(this);
         services.AddSingleton<ITokenService>(this);
         services.AddSingleton<IPasswordHasher>(this);
@@ -58,6 +62,8 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
     public FakeCurrentUser Caller { get; } = new();
     public FakeClock Clock { get; } = new();
     public List<SentEmail> Emails { get; } = [];
+    /// <summary>Makes the mail server refuse the addresses it returns true for.</summary>
+    public Func<string, bool> RefusesEmail { get; set; } = _ => false;
     public List<QueuedScan> Scans { get; } = [];
 
     public async Task<TResult> Call<TService, TResult>(Func<TService, Task<TResult>> call) where TService : notnull
@@ -104,7 +110,8 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
 
     Task IEmailSender.SendAsync(string to, string subject, string body, CancellationToken ct)
     {
-        Emails.Add(new SentEmail(to, subject, body));
+        if (RefusesEmail(to)) throw new InvalidOperationException("Mailbox unavailable.");
+        lock (Emails) Emails.Add(new SentEmail(to, subject, body));
         return Task.CompletedTask;
     }
 

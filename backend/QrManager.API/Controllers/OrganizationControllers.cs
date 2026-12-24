@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using QrManager.API.Authorization;
 using QrManager.Application.Common.Models;
+using QrManager.Application.Services.Notifications;
 using QrManager.Application.Services.Organizations;
 using QrManager.Application.Services.Security;
 using QrManager.Domain.Enums;
@@ -18,6 +19,17 @@ public sealed class OrganizationController(IOrganizationService organizations) :
 
     [RequirePermission("organization.manage"), HttpPut]
     public async Task<IActionResult> Update(UpdateOrganizationRequest body, CancellationToken ct) => OkResponse(await organizations.UpdateAsync(OrgId, body, ct));
+}
+
+/// <summary>Which reminder emails the organization wants.</summary>
+[Route("api/v1/organization/reminders")]
+public sealed class ReminderSettingsController(IReminderSettingsService settings) : BaseApiController
+{
+    [RequirePermission("organization.view"), HttpGet]
+    public async Task<IActionResult> Get(CancellationToken ct) => OkResponse(await settings.GetAsync(OrgId, ct));
+
+    [RequirePermission("organization.manage"), HttpPut]
+    public async Task<IActionResult> Update(ReminderSettingsDto body, CancellationToken ct) => OkResponse(await settings.UpdateAsync(OrgId, body, ct));
 }
 
 [Route("api/v1/branches")]

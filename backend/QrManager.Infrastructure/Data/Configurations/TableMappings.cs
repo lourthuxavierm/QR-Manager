@@ -46,6 +46,8 @@ public static class TableMappings
         modelBuilder.Entity<PaymentTransaction>().ToTable("payment_transactions");
         modelBuilder.Entity<ApiKey>().ToTable("api_keys");
         modelBuilder.Entity<ApiKeyScope>().ToTable("api_key_scopes").HasKey(x => new { x.ApiKeyId, x.ScopeCode });
+        modelBuilder.Entity<ApiUsageLog>().ToTable("api_usage_logs");
+        modelBuilder.Entity<ReminderSettings>().ToTable("reminder_settings");
 
         modelBuilder.Entity<AuditLog>().ToTable("audit_logs");
         modelBuilder.Entity<AbuseReport>().ToTable("abuse_reports");

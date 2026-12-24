@@ -31,6 +31,7 @@ public static class ApiStartup
         services.AddOptions<AppOptions>().Bind(configuration.GetSection("App"))
             .Validate(o => builder.Environment.IsDevelopment() || o.HasPublicShortLink, "App:ShortLinkBaseUrl must be a public https address outside Development.")
             .Validate(o => o.ScanRetentionDays >= 0, "App:ScanRetentionDays can't be negative.")
+            .Validate(o => o.ApiUsageRetentionDays >= 0, "App:ApiUsageRetentionDays can't be negative.")
             .ValidateOnStart();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -65,6 +66,7 @@ public static class ApiStartup
     public static void UseQrManagerPipeline(this WebApplication app)
     {
         app.UseForwardedHeaders();
+        app.UseApiUsageLog();
         app.UseExceptionHandler();
         app.Use((context, next) =>
         {

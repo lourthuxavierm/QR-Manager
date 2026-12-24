@@ -16,4 +16,12 @@ Illustrative prices in the case study are hypotheses, not validated market price
 ## Lifecycle policy
 Static QR codes should remain independent of a paid subscription. Dynamic-code cancellation or failed-payment behavior must include advance notice, a defined grace period and a transparent fallback/paused state. Do not silently disable a printed QR code.
 
-**Status:** Built with manual payment confirmation. No gateway or reminder emails.
+## Reminder emails
+Sent once per event to the owner and to members who manage billing for the whole organization ([ADR-0009](../10-decisions/ADR-0009-reminders-and-api-usage-log.md)):
+- Plan: 7 days and 1 day before the end, when the grace period starts, and when the organization is on Free. A cancelled plan gets one notice.
+- Invoice: 2 days before it is due, and when it is overdue.
+- Scans: at 80% and 100% of the monthly limit.
+
+Every plan email says that printed codes keep working. The Organization page switches categories off. An ended plan and an overdue invoice always reach the owner.
+
+**Status:** Built with manual payment confirmation and reminder emails. No gateway.

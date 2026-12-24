@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using QrManager.Application.Common.Interfaces;
+using QrManager.Application.Services.Billing;
+using QrManager.Application.Services.Notifications;
 using QrManager.Infrastructure.BackgroundServices;
 using QrManager.Infrastructure.Data;
 using QrManager.Infrastructure.Data.Repositories;
@@ -26,6 +28,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IScanStore, ScanStore>();
         services.AddScoped<IDatabaseMaintenance, DatabaseMaintenance>();
+        services.AddScoped<IReminderLedger, ReminderLedger>();
+        services.AddScoped<IApiUsageCleaner, ApiUsageCleaner>();
 
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddSingleton<IQrMatrixEncoder, QrCoderMatrixEncoder>();
@@ -41,6 +45,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ScanQueue>();
         services.AddSingleton<IScanQueue>(provider => provider.GetRequiredService<ScanQueue>());
         services.AddHostedService<ScanWriter>();
+        services.AddSingleton<ApiUsageQueue>();
+        services.AddSingleton<IApiUsageQueue>(provider => provider.GetRequiredService<ApiUsageQueue>());
+        services.AddHostedService<ApiUsageWriter>();
         if (configuration.GetValue("BackgroundJobs:Enabled", true)) services.AddHostedService<MaintenanceWorker>();
         return services;
     }

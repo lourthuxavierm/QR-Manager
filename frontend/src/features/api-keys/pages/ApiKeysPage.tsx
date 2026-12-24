@@ -1,7 +1,6 @@
 'use client';
 
-import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormGroup, MenuItem, TextField, Typography } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
+import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormGroup, MenuItem, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import { api } from '../../../core/api';
 import { DataTable } from '../../../shared/components/DataTable/DataTable';
@@ -13,26 +12,29 @@ import { StatusChip } from '../../../shared/components/StatusChip/StatusChip';
 import { useNotify } from '../../../shared/hooks/useNotify';
 import { useSave } from '../../../shared/hooks/useSave';
 import { formatDate, formatDateTime } from '../../../shared/utils/format';
-
-interface ApiKey { id: number; name: string; prefix: string; scopes: string[]; createdAt: string; expiresAt: string | null; lastUsedAt: string | null; revokedAt: string | null }
+import { useApiKeys } from '../api';
+import type { ApiKey } from '../api';
+import { UsageReport } from '../components/UsageReport';
 
 const SCOPES: Record<string, string> = { 'qr.view': 'Read QR codes', 'qr.create': 'Create QR codes', 'qr.update': 'Change QR codes and destinations', 'qr.archive': 'Archive QR codes', 'analytics.view': 'Read analytics', 'campaign.view': 'Read campaigns' };
 const stateOf = (k: ApiKey) => (k.revokedAt ? 'revoked' : k.expiresAt && new Date(k.expiresAt) < new Date() ? 'expired' : 'active');
 
 export function ApiKeysPage() {
+  const [tab, setTab] = useState('keys');
   const [creating, setCreating] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
-  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['api-keys'], queryFn: () => api.get<ApiKey[]>('/api-keys') });
+  const { data, isLoading, error, refetch } = useApiKeys();
   const revoke = useSave({ save: (id: number) => api.delete(`/api-keys/${id}`), refresh: ['api-keys'] });
   return (
     <>
       <PageHeader title="API keys" description={<>Create and read QR codes from your own systems. Send the key in the <code>X-Api-Key</code> header.</>} actions={<Button variant="contained" onClick={() => setCreating(true)}>New API key</Button>} />
-      <DataTable rows={data ?? []} loading={isLoading} error={error} onRetry={() => void refetch()} getRowKey={(k) => k.id} exportable={false} emptyTitle="No API keys yet" emptyDescription="Create one for each system that needs access." columns={[
+      <Tabs value={tab} onChange={(_, v: string) => setTab(v)} sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}><Tab value="keys" label="Keys" /><Tab value="usage" label="Usage" /></Tabs>
+      {tab === 'usage' ? <UsageReport /> : <DataTable rows={data ?? []} loading={isLoading} error={error} onRetry={() => void refetch()} getRowKey={(k) => k.id} exportable={false} emptyTitle="No API keys yet" emptyDescription="Create one for each system that needs access." columns={[
         { id: 'name', label: 'Name', render: (k) => <><Typography variant="body2" sx={{ fontWeight: 600 }}>{k.name}</Typography><Typography variant="body2" color="textSecondary">qrm_{k.prefix}…</Typography></> },
         { id: 'scopes', label: 'Can', render: (k) => k.scopes.map((s) => SCOPES[s] ?? s).join(', ') }, { id: 'state', label: 'Status', render: (k) => <StatusChip status={stateOf(k)} /> },
         { id: 'used', label: 'Last used', render: (k) => (k.lastUsedAt ? formatDateTime(k.lastUsedAt) : 'Never') }, { id: 'expires', label: 'Expires', render: (k) => formatDate(k.expiresAt) },
         { id: 'actions', label: 'Actions', align: 'right', render: (k) => <RowActions row={k} actions={[{ label: 'Revoke', color: 'error', hidden: (x) => stateOf(x) !== 'active', onClick: (x) => revoke.mutateAsync(x.id), successMessage: 'API key revoked.', confirm: { title: 'Revoke this key?', message: 'Systems that use it stop working at once. This can’t be undone.' } }]} /> },
-      ]} />
+      ]} />}
       {creating ? <CreateKey onClose={() => setCreating(false)} onCreated={(s) => { setCreating(false); setSecret(s); }} /> : null}
       {secret ? <SecretDialog secret={secret} onClose={() => setSecret(null)} /> : null}
     </>
