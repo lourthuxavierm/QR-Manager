@@ -48,9 +48,9 @@
 
 ## Audit retention: recommendation
 
-The application role can't change or delete audit rows, and that should stay. Keep the rows while the organization exists. Addresses in them
-are personal data: clear `ip_address` and `user_agent` after 12 months with a yearly job that runs as the database owner, outside the API.
-This is not built and needs the owner's decision.
+The application role can't change or delete audit rows, and that should stay. Keep the rows while the organization exists. The owner
+decided on 24 December 2026 to keep the addresses and browsers in them for ever too. They are personal data, so the privacy notice must say so,
+and the legal review of Indian privacy rules must confirm it.
 
 ## Known limits
 

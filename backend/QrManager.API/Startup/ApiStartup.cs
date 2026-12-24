@@ -34,6 +34,7 @@ public static class ApiStartup
         builder.WebHost.ConfigureKestrel(k => { k.AddServerHeader = false; k.Limits.MaxRequestBodySize = 3 * 1024 * 1024; });
         services.AddOptions<AppOptions>().Bind(configuration.GetSection("App"))
             .Validate(o => builder.Environment.IsDevelopment() || o.HasPublicShortLink, "App:ShortLinkBaseUrl must be a public https address outside Development.")
+            .Validate(o => builder.Environment.IsDevelopment() || o.RequireAdminTwoStep, "App:RequireAdminTwoStep can be switched off in Development only.")
             .Validate(o => o.ScanRetentionDays >= 0, "App:ScanRetentionDays can't be negative.")
             .Validate(o => o.ApiUsageRetentionDays >= 0, "App:ApiUsageRetentionDays can't be negative.")
             .Validate(o => o.SecurityEventRetentionDays >= 0, "App:SecurityEventRetentionDays can't be negative.")

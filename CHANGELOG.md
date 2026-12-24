@@ -22,6 +22,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - Audit log: filters by person and date, detail view, addresses, export, and security events for owners.
 
 ### Changed
+- A full refund takes back the time it paid for. The plan ends when no other payment covers it.
+- Platform administrators must use two-step verification.
 - Daily maintenance runs at start and at 04:00 UTC. Switching organization needs a live session.
 - Short links on a host that is not ours or a connected domain answer 404.
 - New setting `Encryption__Key` is needed for two-step verification and webhooks.

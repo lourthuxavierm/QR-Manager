@@ -26,6 +26,9 @@ public sealed class AppOptions
     /// <summary>Days to keep security events (sign-ins with addresses); 0 keeps them.</summary>
     public int SecurityEventRetentionDays { get; set; } = 366;
 
+    /// <summary>Platform administrators must use two-step verification. Can be switched off in Development only.</summary>
+    public bool RequireAdminTwoStep { get; set; } = true;
+
     /// <summary>A public https address. Outside Development anything else would be printed in codes that no phone can open.</summary>
     public bool HasPublicShortLink => Uri.TryCreate(ShortLinkBaseUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
         && uri.HostNameType == UriHostNameType.Dns && uri.Host.Contains('.') && !uri.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);

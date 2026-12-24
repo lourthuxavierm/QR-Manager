@@ -50,7 +50,7 @@ internal static class Forbidden
     public const string TwoStepRequiredCode = "TWO_STEP_REQUIRED";
 
     public static ObjectResult TwoStep(HttpContext http) =>
-        Result(http, "Your organization requires two-step verification. Turn it on under My account to continue.", [TwoStepRequiredCode]);
+        Result(http, "You need two-step verification. Turn it on under My account to continue.", [TwoStepRequiredCode]);
 
     public static ObjectResult Result(HttpContext http, string message, List<string>? errors = null) =>
         new(ApiResponse<object>.Fail(message, errors, http.TraceIdentifier)) { StatusCode = StatusCodes.Status403Forbidden };

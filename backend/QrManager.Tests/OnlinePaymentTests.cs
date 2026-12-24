@@ -173,7 +173,7 @@ public sealed class OnlinePaymentTests
     }
 
     [Fact]
-    public async Task Refunds_are_shown_use_the_running_total_and_keep_the_plan()
+    public async Task Refunds_use_the_running_total_and_only_a_full_one_ends_the_plan()
     {
         var invoice = await InvoiceAsync();
         var paid = Gateway.Pay((await Start(invoice.Id)).OrderId!);
@@ -182,11 +182,55 @@ public sealed class OnlinePaymentTests
         await Webhook("evt_2", paid with { RefundedAmount = 100m }); // older, arrives later
         await Webhook("evt_3", paid with { RefundedAmount = 300m });
         Assert.Equal((300m, PaymentStatus.PartiallyRefunded), ((await Reload(invoice.Id)).RefundedAmount, (await Received())[0].Status));
+        Assert.Equal("BUSINESS", await Plan());
         await Webhook("evt_4", paid with { RefundedAmount = 499m });
         Assert.Equal(PaymentStatus.Refunded, (await Received())[0].Status);
         await Webhook("evt_5", paid);
-        Assert.Equal((499m, "BUSINESS"), ((await Reload(invoice.Id)).RefundedAmount, await Plan()));
+        Assert.Equal((499m, "FREE"), ((await Reload(invoice.Id)).RefundedAmount, await Plan()));
         Assert.Equal(2, Audited("billing.payment_refunded"));
+    }
+
+    private async Task<GatewayPayment> PayAsync(string eventRef, string plan = "BUSINESS")
+    {
+        var paid = Gateway.Pay((await Start((await InvoiceAsync(plan)).Id)).OrderId!);
+        await Webhook(eventRef, paid);
+        return paid;
+    }
+    private Subscription Live() => _app.Database.Table<Subscription>().Single(s => s.Status == SubscriptionStatus.Active);
+
+    [Fact]
+    public async Task A_full_refund_takes_back_only_the_time_it_paid_for()
+    {
+        var first = await PayAsync("evt_1");
+        var end = Live().CurrentPeriodEnd;
+        _app.Clock.Now += TimeSpan.FromDays(10);
+        var renewal = await PayAsync("evt_2");
+        await Webhook("evt_3", renewal with { RefundedAmount = 499m });
+        Assert.Equal(("BUSINESS", end), (await Plan(), Live().CurrentPeriodEnd)); // the first month stays
+
+        // The first payment comes back when a later one covers the running month: nothing is taken.
+        _app.Clock.Now += TimeSpan.FromDays(25);
+        await PayAsync("evt_4");
+        end = Live().CurrentPeriodEnd;
+        await Webhook("evt_5", first with { RefundedAmount = 499m });
+        Assert.Equal(("BUSINESS", end), (await Plan(), Live().CurrentPeriodEnd));
+        Assert.Equal(1, Audited("billing.plan_shortened_by_refund"));
+    }
+
+    [Fact]
+    public async Task Refunding_a_replaced_plan_or_a_double_payment_leaves_the_current_plan_alone()
+    {
+        var old = await PayAsync("evt_1");
+        _app.Clock.Now += TimeSpan.FromDays(3);
+        var upgrade = await PayAsync("evt_2", "PROFESSIONAL");
+        await Webhook("evt_3", old with { RefundedAmount = 499m });
+        var twice = upgrade with { PaymentRef = "pay_twice" };
+        await Webhook("evt_4", twice);
+        await Webhook("evt_5", twice with { RefundedAmount = twice.Amount });
+        Assert.Equal("PROFESSIONAL", await Plan());
+        Assert.Equal(0, Audited("billing.plan_shortened_by_refund"));
+        await Webhook("evt_6", upgrade with { RefundedAmount = upgrade.Amount });
+        Assert.Equal("FREE", await Plan());
     }
 
     [Fact]

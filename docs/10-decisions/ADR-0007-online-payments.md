@@ -27,7 +27,11 @@
 ## Refunds
 
 - There are no automatic refunds. The platform team refunds in the Razorpay dashboard, and the webhook marks the payment as refunded.
-- A refund never ends a plan. **Owner decision:** should a full refund end the plan, and if so at once or at the end of the period?
+- A full refund of the payment that started or renewed a plan takes that month or year off the end. When no paid time is left, the plan ends
+  at once, without the 7 days of grace. Time that a later payment covers stays. A partial refund changes nothing.
+- A refund of a replaced plan, a double payment or a payment in review does not touch the current plan.
+- Printed codes keep working after a refund, as after any other end of a plan.
+- A payment confirmed by hand has no refund record in the app yet.
 
 ## Consequences
 

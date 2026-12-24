@@ -40,6 +40,7 @@ New fields can be added. Existing ones keep their name and meaning.
 | `invoice.issued` | `id`, `number`, `total` |
 | `payment.confirmed` | `invoice_id`, `invoice_number` |
 | `subscription.cancelled` | `id`, `access_until` |
+| `subscription.shortened` | `id`, `access_until` |
 | `scans.daily_summary` | `date`, `timezone`, `scans`, `scanned_qr_codes`, `top_qr_codes` (20 at most, `id` and `scans`) |
 | `webhook.test` | `message` |
 

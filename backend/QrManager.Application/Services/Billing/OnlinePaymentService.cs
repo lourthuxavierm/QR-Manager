@@ -187,7 +187,7 @@ public sealed class OnlinePaymentService(IPaymentGateway gateway, IPlanActivator
 
     /// <summary>
     /// Records a payment the gateway reports as collected, once, and starts the plan when it fits the unpaid invoice exactly.
-    /// Then takes over the refunded total. A refund never ends a plan.
+    /// Then takes over the refunded total. A full refund of the payment that started a plan takes back the time it paid for.
     /// </summary>
     private async Task<OnlinePaymentState> ApplyAsync(long rowId, GatewayPayment payment, CancellationToken ct)
     {
@@ -197,6 +197,7 @@ public sealed class OnlinePaymentService(IPaymentGateway gateway, IPlanActivator
         var (name, reference) = (order.GatewayName, payment.PaymentRef);
         var invoice = await invoices.Query().FirstOrDefaultSafeAsync(i => i.Id == order.InvoiceId, ct) ?? throw new NotFoundException("Invoice not found.");
         var entry = await payments.Query().FirstOrDefaultSafeAsync(p => p.GatewayName == name && p.GatewayPaymentRef == reference, ct);
+        var startedPlan = entry is { ReviewReason: null };
         if (entry is null)
         {
             entry = order;
@@ -222,12 +223,19 @@ public sealed class OnlinePaymentService(IPaymentGateway gateway, IPlanActivator
                     await audit.RecordAsync(entry.OrganizationId, "billing.payment_needs_review", "invoice", invoice.Id,
                         newValues: new { invoice.InvoiceNumber, reference, reason = reason.ToString(), payment.Amount, payment.Currency }, ct: ct);
                 }
-                else await activator.ActivateAsync(entry, invoice, ct);
+                else
+                {
+                    await activator.ActivateAsync(entry, invoice, ct);
+                    startedPlan = true;
+                }
             }
         }
         if (entry.RecordRefund(payment.RefundedAmount, Now))
+        {
             await audit.RecordAsync(entry.OrganizationId, "billing.payment_refunded", "invoice", invoice.Id,
                 newValues: new { invoice.InvoiceNumber, reference, entry.RefundedAmount, entry.Amount, currency = entry.CurrencyCode }, ct: ct);
+            if (startedPlan && entry.Status == PaymentStatus.Refunded) await activator.TakeBackAsync(entry, invoice, ct);
+        }
         return entry.ReviewReason is null && entry.Status is PaymentStatus.Succeeded or PaymentStatus.PartiallyRefunded ? OnlinePaymentState.Paid : OnlinePaymentState.Review;
     }
 

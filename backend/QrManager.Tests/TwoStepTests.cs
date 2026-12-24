@@ -148,6 +148,19 @@ public sealed class TwoStepTests
     }
 
     [Fact]
+    public async Task Platform_administrators_must_use_it_and_cannot_turn_it_off()
+    {
+        await _app.SignUpAsync("staff@example.com", "Antony Soft");
+        Person(Me).GrantPlatformAdmin();
+        Assert.True((await Login("staff@example.com")).RequireSession().User.TwoStepRequired);
+        Assert.Empty((await Login("staff@example.com")).RequireSession().User.Permissions);
+        await TurnOn();
+        Assert.False((await Finish(await Challenge("staff@example.com"), Code())).User.TwoStepRequired);
+        NextCode();
+        Assert.Contains("administrator role", (await Assert.ThrowsAsync<AppException>(() => _app.Call<ITwoStepService>(t => t.TurnOffAsync(Me, Org, TestApp.Password, Code())))).Message);
+    }
+
+    [Fact]
     public async Task A_recovery_code_works_once_and_the_person_is_told()
     {
         await _app.SignUpAsync("asha@example.com", "Asha Stores");

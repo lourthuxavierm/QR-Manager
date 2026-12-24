@@ -14,10 +14,13 @@ public interface IPlanActivator
     /// holds <see cref="PlanActivator.LockKey"/>, with entities loaded under that lock.
     /// </summary>
     Task ActivateAsync(PaymentTransaction payment, Invoice invoice, CancellationToken ct = default);
+
+    /// <summary>The payment that started or renewed a plan was refunded in full. Same lock as above. Printed codes keep working.</summary>
+    Task TakeBackAsync(PaymentTransaction payment, Invoice invoice, CancellationToken ct = default);
 }
 
-/// <summary>The only place that activates a plan, for payments confirmed by hand and for online payments.</summary>
-public sealed class PlanActivator(IRepository<Subscription> subscriptions, IRepository<PaymentTransaction> payments, IUnitOfWork unitOfWork, IAuditLogService audit, TimeProvider clock) : IPlanActivator
+/// <summary>The only place that activates a plan or takes paid time back, for payments confirmed by hand and for online payments.</summary>
+public sealed class PlanActivator(IRepository<Subscription> subscriptions, IRepository<PaymentTransaction> payments, IRepository<Invoice> invoices, IUnitOfWork unitOfWork, IAuditLogService audit, TimeProvider clock) : IPlanActivator
 {
     /// <summary>Invoices, payments and the plan of one organization change one at a time.</summary>
     public static string LockKey(long organizationId) => $"billing:{organizationId}";
@@ -54,5 +57,22 @@ public sealed class PlanActivator(IRepository<Subscription> subscriptions, IRepo
         await audit.RecordAsync(organizationId, "billing.payment_confirmed", "invoice", invoice.Id,
             newValues: new { invoice.InvoiceNumber, reference = payment.GatewayPaymentRef, gateway = payment.GatewayName }, ct: ct);
         await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    public async Task TakeBackAsync(PaymentTransaction payment, Invoice invoice, CancellationToken ct = default)
+    {
+        if (invoice is not { SubscriptionId: { } subscriptionId, BillingCycle: { } cycle }) return;
+        var (organizationId, paymentId, paidAt, now) = (invoice.OrganizationId, payment.Id, payment.PaidAt, clock.GetUtcNow().UtcDateTime);
+        // A plan that was replaced meanwhile is already closed, and the new one was paid separately.
+        var subscription = await subscriptions.Query().FirstOrDefaultSafeAsync(s => s.Id == subscriptionId && s.OrganizationId == organizationId, ct);
+        if (subscription is null) return;
+        var paidInvoices = await invoices.Query().Where(i => i.OrganizationId == organizationId && i.SubscriptionId == subscriptionId && i.InvoiceStatus == InvoiceStatus.Paid)
+            .Select(i => (long?)i.Id).ToListSafeAsync(ct);
+        // Only a later payment can cover the time that is running now.
+        var othersPaid = await payments.Query().AnySafeAsync(p => p.OrganizationId == organizationId && paidInvoices.Contains(p.InvoiceId) && p.Id != paymentId
+            && p.ReviewReason == null && p.PaidAt > paidAt && (p.Status == PaymentStatus.Succeeded || p.Status == PaymentStatus.PartiallyRefunded), ct);
+        if (!subscription.TakeBack(cycle, othersPaid, now)) return;
+        await audit.RecordAsync(organizationId, "billing.plan_shortened_by_refund", "subscription", subscription.Id,
+            newValues: new { invoice.InvoiceNumber, accessUntil = subscription.CurrentPeriodEnd }, ct: ct);
     }
 }
