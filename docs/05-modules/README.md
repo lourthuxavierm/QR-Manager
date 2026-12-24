@@ -15,5 +15,6 @@
 - [Templates](templates.md)
 - [API management](api-management.md)
 - [Webhooks](webhooks.md)
+- [Domains and branding](domains-and-branding.md)
 - [Audit log](audit-log.md)
 - [Administration](administration.md)

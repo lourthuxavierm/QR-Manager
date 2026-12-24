@@ -75,7 +75,7 @@ export function describeActor(entry: Pick<AuditLogEntry, 'actorName' | 'actorTyp
 }
 
 const SECURITY: Record<string, string> = {
-  'sign_in.succeeded': 'Signed in', 'sign_in.failed': 'Wrong password', 'sign_in.locked': 'Account locked after wrong passwords', 'password.changed': 'Password changed', 'password.reset': 'Password reset by email',
+  'sign_in.succeeded': 'Signed in', 'sign_in.failed': 'Wrong password or code', 'sign_in.locked': 'Account locked after wrong passwords', 'password.changed': 'Password changed', 'password.reset': 'Password reset by email',
   'session.revoked': 'Signed out everywhere: an old session was used again', 'api_key.refused': 'API key refused',
 };
 const REASONS: Record<string, string> = { wrong_secret: 'wrong secret', revoked: 'the key is revoked', expired: 'the key has expired', plan: 'API access is not in your plan' };

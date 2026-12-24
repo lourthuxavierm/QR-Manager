@@ -27,7 +27,11 @@ Require release approval, deployment/rollback plan, smoke tests, monitoring dash
 - DNS and HTTPS for `qr.antonysoft.com`, routed to the API. The address is printed in every dynamic code.
 - Mail server for account emails.
 - Printed scan tests on real phones ([QR scan tests](../10-testing/qr-scan-tests.md)).
-- Privacy notice, terms for dynamic codes. Both must state the 366-day scan retention.
+- Privacy notice, terms for dynamic codes. Both must state the 366-day scan retention. The notice also names Razorpay, Google, the DNS service, and the addresses kept in the audit log.
 - Backups with a tested restore, monitoring and alerts for redirects.
-- Validated prices, and a payment gateway or a person who confirms payments.
+- Validated prices and plan features. Razorpay tried with test keys, or a person who confirms payments.
+- The proxy passes the original host name to the API. Without it every short link answers 404 ([custom domains](../08-devops/custom-domains.md)): scan a real code after each deployment.
+- `Encryption__Key` set and backed up. Without it two-step verification and webhook secrets can't be read.
+- One real sign-in with Google, and one authenticator app on a real phone.
+- `create_app_role.sql` run again after the migrations.
 - An independent security review.

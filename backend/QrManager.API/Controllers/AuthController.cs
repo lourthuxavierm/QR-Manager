@@ -10,16 +10,40 @@ using SignInResult = QrManager.Application.Services.Auth.SignInResult;
 namespace QrManager.API.Controllers;
 
 public sealed record SignupRequestBody(string Email, string Name, string OrganizationName);
-public sealed record TokenPasswordBody(string Token, string Password);
-public sealed record LoginBody(string Email, string Password);
-public sealed record RefreshBody(string? RefreshToken = null);
+public sealed record TokenPasswordBody(string Token, string Password)
+{
+    public override string ToString() => nameof(TokenPasswordBody); // never the secret, whatever logs the request
+}
+public sealed record LoginBody(string Email, string Password)
+{
+    public override string ToString() => nameof(LoginBody); // never the secret, whatever logs the request
+}
+public sealed record RefreshBody(string? RefreshToken = null)
+{
+    public override string ToString() => nameof(RefreshBody); // never the secret, whatever logs the request
+}
 public sealed record EmailBody(string Email);
-public sealed record TokenBody(string Token);
-public sealed record AcceptInvitationBody(string Token, string Password, string? Name = null);
-public sealed record ChangePasswordBody(string CurrentPassword, string NewPassword);
+public sealed record TokenBody(string Token)
+{
+    public override string ToString() => nameof(TokenBody); // never the secret, whatever logs the request
+}
+public sealed record AcceptInvitationBody(string Token, string Password, string? Name = null)
+{
+    public override string ToString() => nameof(AcceptInvitationBody); // never the secret, whatever logs the request
+}
+public sealed record ChangePasswordBody(string CurrentPassword, string NewPassword)
+{
+    public override string ToString() => nameof(ChangePasswordBody); // never the secret, whatever logs the request
+}
 public sealed record RenameBody(string Name);
-public sealed record SwitchOrganizationBody(long OrganizationId, string? RefreshToken = null);
-public sealed record TwoStepSignInBody(string Token, string Code);
+public sealed record SwitchOrganizationBody(long OrganizationId, string? RefreshToken = null)
+{
+    public override string ToString() => nameof(SwitchOrganizationBody); // never the secret, whatever logs the request
+}
+public sealed record TwoStepSignInBody(string Token, string Code)
+{
+    public override string ToString() => nameof(TwoStepSignInBody); // never the secret, whatever logs the request
+}
 
 [Route("api/v1/auth")]
 [EnableRateLimiting(RateLimits.SignIn)]

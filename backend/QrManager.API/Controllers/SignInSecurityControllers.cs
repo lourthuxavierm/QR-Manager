@@ -10,10 +10,22 @@ using QrManager.Application.Services.Organizations;
 
 namespace QrManager.API.Controllers;
 
-public sealed record TwoStepSetupBody(string Password, string? Code = null);
-public sealed record CodeBody(string Code);
-public sealed record PasswordCodeBody(string Password, string Code);
-public sealed record PasswordBody(string Password);
+public sealed record TwoStepSetupBody(string Password, string? Code = null)
+{
+    public override string ToString() => nameof(TwoStepSetupBody); // never the secret, whatever logs the request
+}
+public sealed record CodeBody(string Code)
+{
+    public override string ToString() => nameof(CodeBody); // never the secret, whatever logs the request
+}
+public sealed record PasswordCodeBody(string Password, string Code)
+{
+    public override string ToString() => nameof(PasswordCodeBody); // never the secret, whatever logs the request
+}
+public sealed record PasswordBody(string Password)
+{
+    public override string ToString() => nameof(PasswordBody); // never the secret, whatever logs the request
+}
 public sealed record TwoStepRequirementBody(bool Required);
 public sealed record StartExternalSignInBody(string? Next = null, string? InvitationToken = null);
 public sealed record ExternalSignInBody(ExternalSignInStatus Status, string Next, string? Email, string? Name, bool HasPassword, SessionBody? Session);

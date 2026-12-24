@@ -12,8 +12,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - Phase 4: branches, members, custom roles, campaigns, templates, bulk generation.
 - Phase 5: plans, limits, invoices, manual payment confirmation, API keys.
 - CI for backend, frontend and secrets.
+- Two-step verification with authenticator apps and recovery codes. An owner can require it for every member.
+- Sign-in and sign-up with Google.
+- Schedules, passwords and visitor rules for dynamic codes, with a test box.
+- Online payment of invoices with Razorpay. Off until its keys are set.
+- Reminder emails for plans, invoices, monthly scans and API keys. API usage log, kept for 90 days.
+- Custom short-link domains with DNS verification, and an organization's own branding on public pages and in the sidebar.
+- Webhooks with signed requests, retries and delivery history.
+- Audit log: filters by person and date, detail view, addresses, export, and security events for owners.
 
 ### Changed
+- Daily maintenance runs at start and at 04:00 UTC. Switching organization needs a live session.
+- Short links on a host that is not ours or a connected domain answer 404.
+- New setting `Encryption__Key` is needed for two-step verification and webhooks.
 - Production short links use `https://qr.antonysoft.com/r`. Outside Development the API needs a public https short-link address to start.
 - Individual scans are deleted after 366 days; daily totals stay. Reports show from which day device and country details are available.
 - The database script moved to `backend/database/schema/0001_initial_schema.sql`. Statuses are `varchar` with checks
@@ -21,3 +32,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 - The original script stopped with an error: `qr_designs` referenced a key that `qr_code_assets` did not have.
+- Invitations of an organization whose name has a line break are sent. Sign-in requests never print a password in a log.

@@ -17,7 +17,7 @@ public static class PublicPage
     public static ContentResult Render(int status, string title, string text, string reportUrl, PageBrand? brand = null, string trustedHtml = "")
     {
         static string E(string value) => WebUtility.HtmlEncode(value);
-        var accent = brand?.AccentColor is { Length: 7 } color && color[0] == '#' && color[1..].All(char.IsAsciiHexDigit) ? color : "#1F5FD0";
+        var accent = brand?.AccentColor is { Length: 7 } color && color[0] == '#' && color[1..].All(char.IsAsciiHexDigit) ? color : "#0A3D91";
         var logo = brand?.LogoDataUrl is { } data && data.StartsWith("data:image/", StringComparison.Ordinal) ? $"<img src=\"{E(data)}\" alt=\"\">" : "";
         var header = brand is null ? "" : $"<header>{logo}<b>{E(brand.Name)}</b></header>";
         var support = brand?.SupportUrl is { } link && link.StartsWith("https://", StringComparison.Ordinal) ? $"<p><a href=\"{E(link)}\" rel=\"noopener noreferrer nofollow\">Contact {E(brand.Name)}</a></p>" : "";
