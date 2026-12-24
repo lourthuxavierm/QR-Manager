@@ -44,6 +44,7 @@ public static class TableMappings
         modelBuilder.Entity<Invoice>().ToTable("invoices");
         modelBuilder.Entity<InvoiceLine>().ToTable("invoice_line_items");
         modelBuilder.Entity<PaymentTransaction>().ToTable("payment_transactions");
+        modelBuilder.Entity<PaymentGatewayEvent>().ToTable("payment_gateway_events");
         modelBuilder.Entity<ApiKey>().ToTable("api_keys");
         modelBuilder.Entity<ApiKeyScope>().ToTable("api_key_scopes").HasKey(x => new { x.ApiKeyId, x.ScopeCode });
         modelBuilder.Entity<ApiUsageLog>().ToTable("api_usage_logs");

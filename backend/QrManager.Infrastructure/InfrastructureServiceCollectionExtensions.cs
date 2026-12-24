@@ -42,6 +42,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IPasswordHasher, PasswordHasherAdapter>();
         services.AddSingleton<ISecretProtector, AesSecretProtector>();
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        services.Configure<RazorpayOptions>(configuration.GetSection("Razorpay"));
+        services.AddHttpClient<IPaymentGateway, RazorpayGateway>(RazorpayGateway.Configure).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddSingleton<ScanQueue>();
         services.AddSingleton<IScanQueue>(provider => provider.GetRequiredService<ScanQueue>());
         services.AddHostedService<ScanWriter>();

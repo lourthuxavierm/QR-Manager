@@ -35,6 +35,8 @@ public sealed class TenantIsolationTests
         var job = await _app.Call<IBulkService, BulkResultDto>(b => b.RunAsync(Org, new("Job", "name,url\nA,example.com")));
         var key = await _app.Call<IApiKeyService, CreatedApiKeyDto>(k => k.CreateAsync(Org, new("Site", ["qr.view"])));
         var invoice = await _app.Call<IBillingService, InvoiceDto>(b => b.CheckoutAsync(Org, new("BUSINESS", BillingCycle.Monthly)));
+        _app.Gateway.IsConfigured = true;
+        var order = (await _app.Call<IOnlinePaymentService, PaymentSessionDto>(p => p.StartAsync(Org, invoice.Id))).OrderId!;
         var role = _app.Database.Table<Role>().Single();
         var ravi = _app.Caller.UserId!.Value;
 
@@ -54,6 +56,8 @@ public sealed class TenantIsolationTests
         await NotFound<IBulkService>(b => b.DownloadAsync(Org, job.JobId!.Value, "svg"));
         await NotFound<IApiKeyService>(k => k.RevokeAsync(Org, key.Key.Id));
         await NotFound<IBillingService>(b => b.VoidInvoiceAsync(Org, invoice.Id));
+        await NotFound<IOnlinePaymentService>(p => p.StartAsync(Org, invoice.Id));
+        await NotFound<IOnlinePaymentService>(p => p.ConfirmAsync(Org, invoice.Id, new(order, "pay_1", FakePaymentGateway.Sign(order, "pay_1"))));
         await NotFound<IAnalyticsService>(a => a.GetSummaryAsync(Org, new(QrCodeId: code.Id)));
         await NotFound<IMemberService>(m => m.SetStatusAsync(Org, ravi, MembershipStatus.Suspended));
         await NotFound<IMemberService>(m => m.InviteAsync(Org, new("new@example.com", role.Id)));

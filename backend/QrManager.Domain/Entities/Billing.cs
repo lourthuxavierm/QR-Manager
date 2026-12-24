@@ -188,24 +188,36 @@ public sealed class InvoiceLine : Entity, ITenantOwned
     };
 }
 
+/// <summary>
+/// Money for an invoice. An invoice starts with one MANUAL row, confirmed by the platform team; each online order adds a
+/// row with the gateway's order reference. The first row that is paid activates the plan.
+/// </summary>
 public sealed class PaymentTransaction : Entity, ITenantOwned
 {
+    public const string ManualGateway = "MANUAL";
+
     private PaymentTransaction() { }
 
     public long OrganizationId { get; private set; }
     public long? InvoiceId { get; private set; }
     public string GatewayName { get; private set; } = string.Empty;
+    public string? GatewayOrderRef { get; private set; }
     public string? GatewayPaymentRef { get; private set; }
     public decimal Amount { get; private set; }
     public string CurrencyCode { get; private set; } = "INR";
     public PaymentStatus Status { get; private set; }
     public DateTime? PaidAt { get; private set; }
+    public decimal RefundedAmount { get; private set; }
+    /// <summary>Why the money could not be used for the invoice. Set when it probably has to be refunded.</summary>
+    public PaymentReviewReason? ReviewReason { get; private set; }
+    public DateTime? ReviewedAt { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public DateTime UpdatedAt { get; private set; }
 
-    public static PaymentTransaction Open(Invoice invoice, string gateway, DateTime utcNow) => new()
+    /// <param name="orderRef">The gateway's order. Null for a manual payment, and for a second payment made on the same order.</param>
+    public static PaymentTransaction Open(Invoice invoice, string gateway, DateTime utcNow, string? orderRef = null) => new()
     {
-        OrganizationId = invoice.OrganizationId, InvoiceId = Guard.Id(invoice.Id, "Invoice"), GatewayName = gateway,
+        OrganizationId = invoice.OrganizationId, InvoiceId = Guard.Id(invoice.Id, "Invoice"), GatewayName = gateway, GatewayOrderRef = Guard.Optional(orderRef, 100, "Order reference"),
         Amount = invoice.TotalAmount, CurrencyCode = invoice.CurrencyCode, CreatedAt = utcNow, UpdatedAt = utcNow,
     };
 
@@ -224,6 +236,59 @@ public sealed class PaymentTransaction : Entity, ITenantOwned
         Status = PaymentStatus.Failed;
         UpdatedAt = utcNow;
     }
+
+    /// <summary>
+    /// Records what a gateway really collected. A closed row is accepted too: money can arrive after the invoice was cancelled.
+    /// </summary>
+    public void Receive(string reference, decimal amount, string currency, DateTime utcNow)
+    {
+        if (Status is not (PaymentStatus.Pending or PaymentStatus.Failed)) throw new InvalidOperationException("This payment was already received.");
+        GatewayPaymentRef = Guard.Required(reference, 200, "Payment reference");
+        (Amount, CurrencyCode) = (amount, currency);
+        Status = PaymentStatus.Succeeded;
+        PaidAt = utcNow;
+        UpdatedAt = utcNow;
+    }
+
+    public void FlagForReview(PaymentReviewReason reason) => ReviewReason = reason;
+
+    public void CloseReview(DateTime utcNow)
+    {
+        if (ReviewReason is null || ReviewedAt is not null) throw new InvalidOperationException("This payment is not waiting for a review.");
+        ReviewedAt = utcNow;
+        UpdatedAt = utcNow;
+    }
+
+    /// <summary>Takes the gateway's running total, so events may repeat or arrive in any order. Returns true when it changed.</summary>
+    public bool RecordRefund(decimal refundedTotal, DateTime utcNow)
+    {
+        var total = Math.Min(refundedTotal, Amount);
+        if (Status is not (PaymentStatus.Succeeded or PaymentStatus.PartiallyRefunded) || total <= RefundedAmount) return false;
+        RefundedAmount = total;
+        Status = total == Amount ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded;
+        if (ReviewReason is not null && Status == PaymentStatus.Refunded) ReviewedAt ??= utcNow;
+        UpdatedAt = utcNow;
+        return true;
+    }
+
+    /// <summary>The customer opened or tried this order again, so it stays in the daily check.</summary>
+    public void Touch(DateTime utcNow) => UpdatedAt = utcNow;
+}
+
+/// <summary>A gateway event that was handled, so a repeated delivery changes nothing. Holds no customer data.</summary>
+public sealed class PaymentGatewayEvent : Entity
+{
+    private PaymentGatewayEvent() { }
+
+    public string GatewayName { get; private set; } = string.Empty;
+    public string EventRef { get; private set; } = string.Empty;
+    public string EventType { get; private set; } = string.Empty;
+    public DateTime ReceivedAt { get; private set; }
+
+    public static PaymentGatewayEvent Create(string gateway, string eventRef, string type, DateTime utcNow) => new()
+    {
+        GatewayName = gateway, EventRef = Guard.Required(eventRef, 100, "Event"), EventType = Guard.Required(type, 60, "Event type"), ReceivedAt = utcNow,
+    };
 }
 
 /// <summary>An API key. The secret is shown once at creation; only its SHA-256 hash is stored.</summary>

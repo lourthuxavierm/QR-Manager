@@ -20,6 +20,8 @@ public enum InvoiceStatus { Draft, Issued, Paid, Void, Overdue }
 
 public enum PaymentStatus { Pending, Authorized, Succeeded, Failed, Refunded, PartiallyRefunded }
 
+public enum PaymentReviewReason { InvoicePaid, InvoiceVoid, AmountMismatch }
+
 public enum JobStatus { Queued, Running, Completed, Failed, Cancelled }
 
 public enum BulkItemStatus { Pending, Success, Failed, Skipped }

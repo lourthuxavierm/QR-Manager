@@ -19,6 +19,7 @@ public static class RateLimits
     public const string Session = "session";
     public const string PublicForm = "public-form";
     public const string Redirect = "redirect";
+    public const string PaymentWebhook = "payment-webhook";
 }
 
 public static class ApiStartup
@@ -118,5 +119,7 @@ public static class ApiStartup
         options.AddPolicy(RateLimits.PublicForm, c => PerMinute(Ip(c), 5));
         // High, because a mobile network can put thousands of phones behind one address.
         options.AddPolicy(RateLimits.Redirect, c => PerMinute(Ip(c), 1200));
+        // The gateway sends every customer's events from a few addresses, and tries again after a refusal.
+        options.AddPolicy(RateLimits.PaymentWebhook, c => PerMinute(Ip(c), 600));
     });
 }
