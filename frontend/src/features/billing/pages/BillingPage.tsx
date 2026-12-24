@@ -1,8 +1,9 @@
 'use client';
 
 import CheckIcon from '@mui/icons-material/Check';
-import { Alert, Box, Button, Paper, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
-import { useState } from 'react';
+import { Box, Button, Paper, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { usePermission } from '../../../core/auth';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog/ConfirmDialog';
 import { DataTable } from '../../../shared/components/DataTable/DataTable';
@@ -13,10 +14,12 @@ import { RowActions } from '../../../shared/components/RowActions/RowActions';
 import { StatusChip } from '../../../shared/components/StatusChip/StatusChip';
 import { useSave } from '../../../shared/hooks/useSave';
 import { formatDate, formatMoney, formatNumber } from '../../../shared/utils/format';
+import { UnpaidInvoiceNotice } from '../components/UnpaidInvoiceNotice';
+import { useOnlinePayment } from '../useOnlinePayment';
 import { billingApi, useInvoices, usePlans, useSubscription } from '../api';
 import type { BillingCycle, Plan } from '../api';
 
-const FEATURES: Record<string, string> = { analytics: 'Scan analytics', campaigns: 'Campaigns', branches: 'Branches', team_members: 'Team members and roles', bulk_generation: 'Bulk generation', api_access: 'API access', custom_domain: 'Custom domain (planned)' };
+const FEATURES: Record<string, string> = { analytics: 'Scan analytics', campaigns: 'Campaigns', branches: 'Branches', team_members: 'Team members and roles', bulk_generation: 'Bulk generation', api_access: 'API access', code_rules: 'Schedules, passwords and visitor rules', webhooks: 'Webhooks', custom_domain: 'Custom domains', white_label: 'Your own branding', advanced_audit: 'Extended audit log' };
 
 export function planFeatures(plan: Plan): string[] {
   const limit = (code: string) => plan.entitlements.find((e) => e.feature === code && e.enabled);
@@ -37,7 +40,13 @@ export function BillingPage() {
   const [cancelling, setCancelling] = useState(false);
   const subscription = useSubscription();
   const plans = usePlans();
-  const invoices = useInvoices();
+  const client = useQueryClient();
+  const online = useOnlinePayment();
+  const waiting = online.status?.kind === 'processing' ? online.status.invoiceId : null;
+  const invoices = useInvoices(waiting === null ? false : 5000);
+  const arrived = waiting !== null && invoices.data?.some((i) => i.id === waiting && i.status === 'paid');
+  // The invoice list is polled; the plan is loaded again once the payment is in.
+  useEffect(() => { if (arrived) void client.invalidateQueries({ queryKey: ['billing', 'subscription'] }); }, [arrived, client]);
   const unpaid = invoices.data?.find((i) => i.status === 'issued' || i.status === 'overdue');
   const checkout = useSave({ save: (plan: Plan) => billingApi.checkout(plan.code, cycle), refresh: ['billing'], success: 'Invoice created.', onDone: () => setChoice(null) });
   const cancel = useSave({ save: () => billingApi.cancel(), refresh: ['billing', 'dashboard'], success: 'The plan won’t renew.', onDone: () => setCancelling(false) });
@@ -47,7 +56,7 @@ export function BillingPage() {
   return (
     <>
       <PageHeader title="Billing" />
-      {unpaid ? <Alert severity={unpaid.status === 'overdue' ? 'warning' : 'info'} sx={{ mb: 2 }}>Invoice {unpaid.number} for {formatMoney(unpaid.total, unpaid.currency)} is waiting for payment. Your plan changes when we confirm it. {unpaid.paymentInstructions}</Alert> : null}
+      {unpaid ? <UnpaidInvoiceNotice invoice={unpaid} status={online.status?.invoiceId === unpaid.id ? online.status : null} canManage={canManage} onPay={() => void online.pay(unpaid)} /> : null}
       <QueryBoundary query={subscription}>
         {(s) => (
           <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, mb: 3, display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'center' }}>
@@ -91,8 +100,9 @@ export function BillingPage() {
         { id: 'number', label: 'Invoice', exportValue: (i) => i.number, render: (i) => i.number }, { id: 'date', label: 'Date', exportValue: (i) => i.date, render: (i) => formatDate(i.date) },
         { id: 'description', label: 'For', exportValue: (i) => i.description, render: (i) => i.description },
         { id: 'tax', label: 'Tax', align: 'right', exportValue: (i) => i.taxAmount, render: (i) => formatMoney(i.taxAmount, i.currency) }, { id: 'total', label: 'Total', align: 'right', exportValue: (i) => i.total, render: (i) => formatMoney(i.total, i.currency) },
-        { id: 'status', label: 'Status', exportValue: (i) => i.status, render: (i) => <StatusChip status={i.status} label={i.status === 'issued' ? 'Unpaid' : i.status === 'void' ? 'Cancelled' : undefined} /> },
-        { id: 'actions', label: 'Actions', align: 'right', render: (i) => <RowActions row={i} actions={[{ label: 'Cancel invoice', permission: 'billing.manage', color: 'error', hidden: (x) => x.status !== 'issued' && x.status !== 'overdue', onClick: (x) => voidInvoice.mutateAsync(x.id), successMessage: 'Invoice cancelled.', confirm: { title: 'Cancel this invoice?', message: 'Do this only if you have not paid it.', confirmLabel: 'Cancel invoice' } }]} /> },
+        { id: 'status', label: 'Status', exportValue: (i) => i.status, render: (i) => <><StatusChip status={i.status} label={i.status === 'issued' ? 'Unpaid' : i.status === 'void' ? 'Cancelled' : undefined} />{i.paymentInReview ? <Typography variant="body2" color="textSecondary">Payment being checked</Typography> : null}</> },
+        { id: 'refunded', label: 'Refunded', align: 'right', exportValue: (i) => i.refundedAmount, render: (i) => (i.refundedAmount > 0 ? formatMoney(i.refundedAmount, i.currency) : '—') },
+        { id: 'actions', label: 'Actions', align: 'right', render: (i) => <RowActions row={i} actions={[{ label: 'Cancel invoice', permission: 'billing.manage', color: 'error', hidden: (x) => x.status !== 'issued' && x.status !== 'overdue', onClick: (x) => voidInvoice.mutateAsync(x.id), successMessage: 'Invoice cancelled.', confirm: { title: 'Cancel this invoice?', message: 'Do this only if you have not paid it. A payment that arrives later has to be refunded.', confirmLabel: 'Cancel invoice' } }]} /> },
       ]} />
 
       {choice ? (

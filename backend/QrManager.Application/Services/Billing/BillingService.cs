@@ -12,9 +12,10 @@ namespace QrManager.Application.Services.Billing;
 public sealed record PlanDto(string Code, string Name, string? Description, decimal MonthlyPrice, decimal AnnualPrice, string Currency, bool SelfService, IReadOnlyList<EntitlementDto> Entitlements);
 public sealed record SubscriptionDto(string PlanCode, string PlanName, SubscriptionStatus Status, BillingCycle? BillingCycle, DateTime? CurrentPeriodEnd, bool CancelsAtPeriodEnd,
     DateTime? AccessEndsAt, int DynamicCodesUsed, IReadOnlyList<EntitlementDto> Entitlements);
-public sealed record InvoiceDto(long Id, string Number, DateOnly Date, DateOnly? DueDate, string Description, decimal Subtotal, decimal TaxAmount, decimal Total, string Currency, InvoiceStatus Status, string? PaymentInstructions);
+public sealed record InvoiceDto(long Id, string Number, DateOnly Date, DateOnly? DueDate, string Description, decimal Subtotal, decimal TaxAmount, decimal Total, string Currency, InvoiceStatus Status, string? PaymentInstructions,
+    bool CanPayOnline = false, bool PaymentInReview = false, decimal RefundedAmount = 0);
 public sealed record CheckoutRequest(string PlanCode, BillingCycle BillingCycle);
-public sealed record PendingPaymentDto(long PaymentId, long OrganizationId, string OrganizationName, string InvoiceNumber, string PlanName, BillingCycle? BillingCycle, decimal Amount, string Currency, DateTime CreatedAt);
+public sealed record PendingPaymentDto(long PaymentId, long OrganizationId, string OrganizationName, string InvoiceNumber, string PlanName, BillingCycle? BillingCycle, decimal Amount, string Currency, DateTime CreatedAt, string? OnlineGateway = null);
 
 public interface IBillingService
 {
@@ -26,20 +27,20 @@ public interface IBillingService
     Task<IReadOnlyList<InvoiceDto>> ListInvoicesAsync(long organizationId, CancellationToken ct = default);
     Task VoidInvoiceAsync(long organizationId, long invoiceId, CancellationToken ct = default);
     Task<IReadOnlyList<PendingPaymentDto>> ListPendingPaymentsAsync(CancellationToken ct = default);
+    /// <summary>A payment the platform team received outside the gateway. Works with and without a gateway.</summary>
     Task ConfirmPaymentAsync(long paymentId, string reference, CancellationToken ct = default);
     /// <summary>Daily maintenance: past due, expired and cancelled statuses, and overdue invoices. Returns the number of changes.</summary>
     Task<int> AgeSubscriptionsAsync(CancellationToken ct = default);
 }
 
 /// <summary>
-/// Plans, invoices and payments. No gateway is chosen yet, so payments are confirmed by the platform team (gateway
-/// MANUAL); a gateway webhook would call the same confirmation (ADR-0005).
+/// Plans, invoices and payments confirmed by the platform team. Online payments are in <see cref="OnlinePaymentService"/>;
+/// both start the plan through <see cref="IPlanActivator"/> (ADR-0005, ADR-0007).
 /// </summary>
 public sealed class BillingService(IRepository<SubscriptionPlan> plans, IRepository<PlanEntitlement> planEntitlements, IRepository<Subscription> subscriptions,
     IRepository<Invoice> invoices, IRepository<InvoiceLine> lines, IRepository<PaymentTransaction> payments, IRepository<Organization> organizations, IRepository<QrCode> codes,
-    IEntitlementService entitlements, IUnitOfWork unitOfWork, ITenantScope tenantScope, IAuditLogService audit, IOptions<AppOptions> options, TimeProvider clock) : IBillingService
+    IEntitlementService entitlements, IPlanActivator activator, IPaymentGateway gateway, IUnitOfWork unitOfWork, ITenantScope tenantScope, IAuditLogService audit, IOptions<AppOptions> options, TimeProvider clock) : IBillingService
 {
-    public const string ManualGateway = "MANUAL";
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     public async Task<IReadOnlyList<PlanDto>> ListPlansAsync(CancellationToken ct = default)
@@ -74,11 +75,11 @@ public sealed class BillingService(IRepository<SubscriptionPlan> plans, IReposit
             await invoices.AddAsync(created, ct);
             await unitOfWork.SaveChangesAsync(ct);
             await lines.AddAsync(InvoiceLine.Create(created, Describe(plan, request.BillingCycle), tax), ct);
-            await payments.AddAsync(PaymentTransaction.Open(created, ManualGateway, Now), ct);
+            await payments.AddAsync(PaymentTransaction.Open(created, PaymentTransaction.ManualGateway, Now), ct);
             await audit.RecordAsync(organizationId, "billing.invoice_issued", "invoice", created.Id, newValues: new { created.InvoiceNumber, plan.PlanCode, created.TotalAmount }, ct: ct);
             await unitOfWork.SaveChangesAsync(ct);
             return created;
-        }, $"billing:{organizationId}", ct);
+        }, PlanActivator.LockKey(organizationId), ct);
         return Map(invoice, plan);
     }
 
@@ -94,7 +95,12 @@ public sealed class BillingService(IRepository<SubscriptionPlan> plans, IReposit
     {
         var all = await invoices.Query().Where(i => i.OrganizationId == organizationId).OrderByDescending(i => i.Id).Take(200).ToListSafeAsync(ct);
         var catalogue = (await plans.Query().ToListSafeAsync(ct)).ToDictionary(p => p.Id);
-        return [.. all.Select(i => Map(i, i.PlanId is { } id ? catalogue.GetValueOrDefault(id) : null))];
+        var notable = await payments.Query().Where(p => p.OrganizationId == organizationId && (p.RefundedAmount > 0 || (p.ReviewReason != null && p.ReviewedAt == null))).ToListSafeAsync(ct);
+        return [.. all.Select(i => Map(i, i.PlanId is { } id ? catalogue.GetValueOrDefault(id) : null) with
+        {
+            PaymentInReview = notable.Any(p => p.InvoiceId == i.Id && p.ReviewReason is not null && p.ReviewedAt is null),
+            RefundedAmount = notable.Where(p => p.InvoiceId == i.Id).Sum(p => p.RefundedAmount),
+        })];
     }
 
     public async Task VoidInvoiceAsync(long organizationId, long invoiceId, CancellationToken ct = default)
@@ -106,22 +112,25 @@ public sealed class BillingService(IRepository<SubscriptionPlan> plans, IReposit
             foreach (var payment in await payments.Query().Where(p => p.OrganizationId == organizationId && p.InvoiceId == invoiceId && p.Status == PaymentStatus.Pending).ToListSafeAsync(ct)) payment.Fail(Now);
             await audit.RecordAsync(organizationId, "billing.invoice_voided", "invoice", invoiceId, ct: ct);
             return await unitOfWork.SaveChangesAsync(ct);
-        }, $"billing:{organizationId}", ct);
+        }, PlanActivator.LockKey(organizationId), ct);
     }
 
     public async Task<IReadOnlyList<PendingPaymentDto>> ListPendingPaymentsAsync(CancellationToken ct = default)
     {
         using var _ = tenantScope.EnterPlatform();
-        var open = await payments.Query().Where(p => p.Status == PaymentStatus.Pending).OrderBy(p => p.Id).Take(500).ToListSafeAsync(ct);
+        // One manual row per unpaid invoice. An online order is a second row for the same money, so it only adds a hint.
+        var open = await payments.Query().Where(p => p.Status == PaymentStatus.Pending && p.GatewayName == PaymentTransaction.ManualGateway).OrderBy(p => p.Id).Take(500).ToListSafeAsync(ct);
         var orgIds = open.Select(p => p.OrganizationId).Distinct().ToList();
         var invoiceIds = open.Where(p => p.InvoiceId != null).Select(p => p.InvoiceId!.Value).ToList();
         var names = (await organizations.Query().Where(o => orgIds.Contains(o.Id)).ToListSafeAsync(ct)).ToDictionary(o => o.Id, o => o.Name);
         var bills = (await invoices.Query().Where(i => invoiceIds.Contains(i.Id)).ToListSafeAsync(ct)).ToDictionary(i => i.Id);
+        var online = (await payments.Query().Where(p => p.Status == PaymentStatus.Pending && p.GatewayOrderRef != null).OrderBy(p => p.Id)
+            .Select(p => new { p.InvoiceId, p.GatewayName }).ToListSafeAsync(ct)).ToLookup(p => p.InvoiceId, p => p.GatewayName);
         var catalogue = (await plans.Query().ToListSafeAsync(ct)).ToDictionary(p => p.Id, p => p.PlanName);
         return [.. open.Where(p => p.InvoiceId is { } i && bills.ContainsKey(i)).Select(p =>
         {
             var bill = bills[p.InvoiceId!.Value];
-            return new PendingPaymentDto(p.Id, p.OrganizationId, names.GetValueOrDefault(p.OrganizationId, ""), bill.InvoiceNumber, catalogue.GetValueOrDefault(bill.PlanId ?? 0, ""), bill.BillingCycle, p.Amount, p.CurrencyCode, p.CreatedAt);
+            return new PendingPaymentDto(p.Id, p.OrganizationId, names.GetValueOrDefault(p.OrganizationId, ""), bill.InvoiceNumber, catalogue.GetValueOrDefault(bill.PlanId ?? 0, ""), bill.BillingCycle, p.Amount, p.CurrencyCode, p.CreatedAt, online[p.InvoiceId].LastOrDefault());
         })];
     }
 
@@ -129,36 +138,16 @@ public sealed class BillingService(IRepository<SubscriptionPlan> plans, IReposit
     {
         using var _ = tenantScope.EnterPlatform();
         // Only the organization is read here: the payment itself is loaded under the lock, so a double confirmation is refused.
-        var organizationId = await payments.Query().Where(p => p.Id == paymentId).Select(p => p.OrganizationId).FirstOrDefaultSafeAsync(ct);
+        var organizationId = await payments.Query().Where(p => p.Id == paymentId && p.GatewayName == PaymentTransaction.ManualGateway).Select(p => p.OrganizationId).FirstOrDefaultSafeAsync(ct);
         if (organizationId == 0) throw new NotFoundException("Payment not found.");
         await unitOfWork.InTransactionAsync(async () =>
         {
             var payment = await payments.Query().FirstOrDefaultSafeAsync(p => p.Id == paymentId, ct) ?? throw new NotFoundException("Payment not found.");
-            var invoice = await invoices.Query().FirstOrDefaultSafeAsync(i => i.Id == payment.InvoiceId, ct);
-            if (invoice is not { PlanId: { } planId, BillingCycle: { } cycle }) throw new AppException("This payment has no plan invoice.");
+            var invoice = await invoices.Query().FirstOrDefaultSafeAsync(i => i.Id == payment.InvoiceId, ct) ?? throw new AppException("This payment has no plan invoice.");
             payment.Succeed(reference, Now);
-
-            // Any row the database still counts as live must be closed first: one live subscription per organization.
-            var live = await subscriptions.Query().Where(s => s.OrganizationId == organizationId && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing
-                || s.Status == SubscriptionStatus.PastDue || s.Status == SubscriptionStatus.Paused)).FirstOrDefaultSafeAsync(ct);
-            Subscription current;
-            if (live is not null && live.PlanId == planId)
-            {
-                live.Renew(cycle, Now);
-                current = live;
-            }
-            else
-            {
-                live?.Replace(Now);
-                await unitOfWork.SaveChangesAsync(ct);
-                current = Subscription.Start(organizationId, planId, cycle, Now);
-                await subscriptions.AddAsync(current, ct);
-            }
-            await unitOfWork.SaveChangesAsync(ct);
-            invoice.MarkPaid(current.Id);
-            await audit.RecordAsync(organizationId, "billing.payment_confirmed", "invoice", invoice.Id, newValues: new { invoice.InvoiceNumber, reference }, ct: ct);
+            await activator.ActivateAsync(payment, invoice, ct);
             return await unitOfWork.SaveChangesAsync(ct);
-        }, $"billing:{organizationId}", ct);
+        }, PlanActivator.LockKey(organizationId), ct);
     }
 
     public async Task<int> AgeSubscriptionsAsync(CancellationToken ct = default)
@@ -175,7 +164,8 @@ public sealed class BillingService(IRepository<SubscriptionPlan> plans, IReposit
     }
 
     private InvoiceDto Map(Invoice i, SubscriptionPlan? plan) => new(i.Id, i.InvoiceNumber, i.InvoiceDate, i.DueDate, plan is null ? "" : Describe(plan, i.BillingCycle ?? BillingCycle.Monthly),
-        i.Subtotal, i.TaxAmount, i.TotalAmount, i.CurrencyCode, i.InvoiceStatus, i.InvoiceStatus is InvoiceStatus.Issued or InvoiceStatus.Overdue ? options.Value.PaymentInstructions : null);
+        i.Subtotal, i.TaxAmount, i.TotalAmount, i.CurrencyCode, i.InvoiceStatus, i.InvoiceStatus is InvoiceStatus.Issued or InvoiceStatus.Overdue ? options.Value.PaymentInstructions : null,
+        gateway.IsConfigured && gateway.Supports(i.CurrencyCode) && i.InvoiceStatus is InvoiceStatus.Issued or InvoiceStatus.Overdue);
 
     private static string Describe(SubscriptionPlan plan, BillingCycle cycle) => $"Antony QR Manager {plan.PlanName}, {(cycle == BillingCycle.Yearly ? "one year" : "one month")}";
 }

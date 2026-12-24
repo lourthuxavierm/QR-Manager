@@ -18,7 +18,8 @@ sequenceDiagram
 
 ## Required behavior
 - Validate the identifier and code status.
-- Resolve the current destination.
+- Apply the schedule, then the password. Stay closed when either can't be read ([ADR-0010](../10-decisions/ADR-0010-code-rules.md)).
+- Resolve the destination: the first matching visitor rule, otherwise the current one.
 - Apply destination safety checks and reject unsafe schemes.
 - Record eligible scan events without making the redirect depend on a fragile analytics operation.
 - Return an appropriate HTTP redirect.

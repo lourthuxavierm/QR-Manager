@@ -117,7 +117,7 @@ public sealed class AnalyticsService(IRepository<ScanDailyAggregate> daily, IRep
             plan.Allows(Features.DynamicQr) ? plan.Entitlements[Features.DynamicQr].Limit : 0, plan.Plan.PlanName, withAnalytics,
             withAnalytics ? [.. Enumerable.Range(0, 30).Select(i => from.AddDays(i)).Select(d => new DailyScans(d, recent.GetValueOrDefault(d)))] : [],
             withAnalytics ? await TopAsync(organizationId, inScope.Where(d => d.ScanDate >= from && d.ScanDate <= today), 5, ct) : [],
-            rights.Covers("audit.view", null) ? (await audit.ListAsync(organizationId, new PagedQuery(1, 8), null, null, ct)).Items : []);
+            rights.Covers("audit.view", null) ? (await audit.ListAsync(organizationId, new PagedQuery(1, 8), new AuditFilter(), ct)).Items : []);
     }
 
     private IQueryable<QrCode> VisibleCodes(long organizationId, IReadOnlyList<long>? branchLimit)

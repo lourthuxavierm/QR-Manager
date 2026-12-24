@@ -3,9 +3,14 @@ using QrManager.Application.Common.Models;
 using QrManager.Application.Services.Analytics;
 using QrManager.Application.Services.Auth;
 using QrManager.Application.Services.Billing;
+using QrManager.Application.Services.Branding;
 using QrManager.Application.Services.Campaigns;
+using QrManager.Application.Services.Notifications;
+using QrManager.Application.Services.CodeRules;
 using QrManager.Application.Services.Organizations;
 using QrManager.Application.Services.QrCodes;
+using QrManager.Application.Services.Security;
+using QrManager.Application.Services.Webhooks;
 using QrManager.Domain.Entities;
 using QrManager.Domain.Enums;
 using QrManager.Tests.TestSupport;
@@ -34,6 +39,11 @@ public sealed class TenantIsolationTests
         var job = await _app.Call<IBulkService, BulkResultDto>(b => b.RunAsync(Org, new("Job", "name,url\nA,example.com")));
         var key = await _app.Call<IApiKeyService, CreatedApiKeyDto>(k => k.CreateAsync(Org, new("Site", ["qr.view"])));
         var invoice = await _app.Call<IBillingService, InvoiceDto>(b => b.CheckoutAsync(Org, new("BUSINESS", BillingCycle.Monthly)));
+        _app.Gateway.IsConfigured = true;
+        var order = (await _app.Call<IOnlinePaymentService, PaymentSessionDto>(p => p.StartAsync(Org, invoice.Id))).OrderId!;
+        var hook = (await _app.Call<IWebhookService, WebhookSecretDto>(w => w.CreateAsync(Org, new("https://hooks.example.com/a", ["qr_code.updated"])))).Webhook;
+        await _app.Call<IWebhookService>(w => w.SendTestAsync(Org, hook.Id));
+        var delivery = Assert.Single(_app.Database.Table<WebhookDelivery>());
         var role = _app.Database.Table<Role>().Single();
         var ravi = _app.Caller.UserId!.Value;
 
@@ -45,6 +55,11 @@ public sealed class TenantIsolationTests
         await NotFound<IQrCodeService>(q => q.ChangeStatusAsync(Org, code.Id, QrLifecycleStatus.Paused));
         await NotFound<IQrCodeService>(q => q.ListDestinationsAsync(Org, code.Id));
         await NotFound<IQrCodeService>(q => q.ExportAsync(Org, code.Id, "svg", 500));
+        await NotFound<ICodeRuleService>(r => r.GetAsync(Org, code.Id));
+        await NotFound<ICodeRuleService>(r => r.SaveScheduleAsync(Org, code.Id, new(false)));
+        await NotFound<ICodeRuleService>(r => r.SavePasswordAsync(Org, code.Id, new(true, "a-new-password")));
+        await NotFound<ICodeRuleService>(r => r.SaveRulesAsync(Org, code.Id, new([])));
+        await NotFound<ICodeRuleService>(r => r.TestAsync(Org, code.Id, new()));
         await NotFound<ICampaignService>(c => c.GetAsync(Org, campaign.Id));
         await NotFound<ICampaignService>(c => c.SaveAsync(Org, campaign.Id, new("X")));
         await NotFound<ICampaignService>(c => c.AddCodesAsync(Org, campaign.Id, [code.Id]));
@@ -53,8 +68,17 @@ public sealed class TenantIsolationTests
         await NotFound<IBulkService>(b => b.DownloadAsync(Org, job.JobId!.Value, "svg"));
         await NotFound<IApiKeyService>(k => k.RevokeAsync(Org, key.Key.Id));
         await NotFound<IBillingService>(b => b.VoidInvoiceAsync(Org, invoice.Id));
+        await NotFound<IOnlinePaymentService>(p => p.StartAsync(Org, invoice.Id));
+        await NotFound<IOnlinePaymentService>(p => p.ConfirmAsync(Org, invoice.Id, new(order, "pay_1", FakePaymentGateway.Sign(order, "pay_1"))));
+        await NotFound<IWebhookService>(w => w.UpdateAsync(Org, hook.Id, new("https://evil.example/a", ["qr_code.updated"])));
+        await NotFound<IWebhookService>(w => w.DeleteAsync(Org, hook.Id));
+        await NotFound<IWebhookService>(w => w.RotateSecretAsync(Org, hook.Id));
+        await NotFound<IWebhookService>(w => w.SendTestAsync(Org, hook.Id));
+        await NotFound<IWebhookService>(w => w.ListDeliveriesAsync(Org, hook.Id, new(), null));
+        await NotFound<IWebhookService>(w => w.SendAgainAsync(Org, hook.Id, delivery.Id));
         await NotFound<IAnalyticsService>(a => a.GetSummaryAsync(Org, new(QrCodeId: code.Id)));
         await NotFound<IMemberService>(m => m.SetStatusAsync(Org, ravi, MembershipStatus.Suspended));
+        await NotFound<IMemberService>(m => m.ResetTwoStepAsync(Org, ravi));
         await NotFound<IMemberService>(m => m.InviteAsync(Org, new("new@example.com", role.Id)));
 
         // A foreign ID inside a request is refused too.
@@ -63,8 +87,52 @@ public sealed class TenantIsolationTests
         await NotFound<ICampaignService>(c => c.AddCodesAsync(Org, own.Id, [code.Id]));
 
         Assert.Empty((await _app.Call<IQrCodeService, PagedResult<QrCodeListItem>>(q => q.ListAsync(Org, new()))).Items);
+        var ownHook = (await _app.Call<IWebhookService, WebhookSecretDto>(w => w.CreateAsync(Org, new("https://hooks.example.com/b", ["qr_code.updated"])))).Webhook;
+        await NotFound<IWebhookService>(w => w.SendAgainAsync(Org, ownHook.Id, delivery.Id));
+        Assert.Equal(ownHook.Id, Assert.Single((await _app.Call<IWebhookService, WebhookListDto>(w => w.ListAsync(Org))).Webhooks).Id);
+        Assert.DoesNotContain((await _app.Call<IAuditLogService, PagedResult<AuditLogDto>>(a => a.ListAsync(Org, new(1, 100), new("webhook", hook.Id)))).Items, _ => true);
+
         Assert.Empty(await _app.Call<ITemplateService, IReadOnlyList<TemplateDto>>(t => t.ListAsync(Org)));
         Assert.Single(await _app.Call<IMemberService, IReadOnlyList<MemberDto>>(m => m.ListAsync(Org)));
+    }
+
+    [Fact]
+    public async Task Another_organizations_api_usage_and_reminder_choices_are_invisible()
+    {
+        await _app.SignUpAsync("ravi@example.com", "Ravi Traders", "PROFESSIONAL");
+        var key = (await _app.Call<IApiKeyService, CreatedApiKeyDto>(k => k.CreateAsync(Org, new("Site", ["qr.view"])))).Key.Id;
+        await _app.Call<IApiUsageService>(u => u.SaveAsync([new(Org, key, "GET", "/api/v1/qr-codes", 200, 5, null, _app.Clock.Now.UtcDateTime)]));
+        await _app.Call<IReminderSettingsService, ReminderSettingsDto>(r => r.UpdateAsync(Org, new(false, false, false, false)));
+
+        await _app.SignUpAsync("asha@example.com", "Asha Stores", "PROFESSIONAL");
+        await NotFound<IApiUsageService>(u => u.ListAsync(Org, new(ApiKeyId: key)));
+        await NotFound<IApiUsageService>(u => u.GetSummaryAsync(Org, new(ApiKeyId: key)));
+        Assert.Empty((await _app.Call<IApiUsageService, PagedResult<ApiCallDto>>(u => u.ListAsync(Org, new()))).Items);
+        Assert.Equal(0, (await _app.Call<IApiUsageService, ApiUsageSummary>(u => u.GetSummaryAsync(Org, new()))).Requests);
+        Assert.Equal(new ReminderSettingsDto(), await _app.Call<IReminderSettingsService, ReminderSettingsDto>(r => r.GetAsync(Org)));
+    }
+
+    [Fact]
+    public async Task Domains_and_branding_belong_to_one_organization()
+    {
+        await _app.SignUpAsync("ravi@example.com", "Ravi Traders", "ENTERPRISE");
+        var domain = await _app.Call<IDomainService, DomainDto>(d => d.AddAsync(Org, "qr.theirshop.com"));
+        await _app.Call<IBrandingService, BrandingDto>(b => b.SaveAsync(Org, new("Ravi", null, "#0A3D91", null)));
+        var owner = await _app.SignUpAsync("asha@example.com", "Asha Stores", "ENTERPRISE");
+        await NotFound<IDomainService>(d => d.CheckAsync(Org, domain.Id));
+        await NotFound<IDomainService>(d => d.SetDefaultAsync(Org, domain.Id));
+        await NotFound<IDomainService>(d => d.SetRetiredAsync(Org, domain.Id, true));
+        await NotFound<IDomainService>(d => d.RemoveAsync(Org, domain.Id));
+        Assert.Empty((await _app.Call<IDomainService, DomainListDto>(d => d.ListAsync(Org))).Domains);
+        Assert.Null((await _app.Call<IBrandingService, BrandingDto>(b => b.GetAsync(Org))).Brand);
+        Assert.Null((await _app.Call<IBrandingService, WorkspaceBrandDto>(b => b.GetWorkspaceAsync(Org))).Brand);
+
+        // The settings are for the whole organization, so a role for one branch is not enough.
+        var branch = await _app.Call<IOrganizationService, BranchDto>(o => o.CreateBranchAsync(Org, new("N", "North")));
+        await _app.JoinAsync("meena@example.com", branch.Id, "branding.manage");
+        await Assert.ThrowsAsync<ForbiddenException>(() => _app.Call<IDomainService, DomainDto>(d => d.AddAsync(Org, "qr.ashastores.com")));
+        await Assert.ThrowsAsync<ForbiddenException>(() => _app.Call<IBrandingService>(b => b.ResetAsync(Org)));
+        Assert.Equal(owner.OrganizationId, Org);
     }
 
     [Fact]
@@ -81,6 +149,9 @@ public sealed class TenantIsolationTests
         await _app.Call<IQrCodeService, QrCodeDetail>(q => q.UpdateAsync(Org, inNorth.Id, new("North 2", north.Id)));
         await NotFound<IQrCodeService>(q => q.GetAsync(Org, inSouth.Id));
         await NotFound<IQrCodeService>(q => q.ChangeDestinationAsync(Org, headOffice.Id, new("https://example.com/x")));
+        await _app.Call<ICodeRuleService, CodeRulesDto>(r => r.SavePasswordAsync(Org, inNorth.Id, new(true, "north-password")));
+        await NotFound<ICodeRuleService>(r => r.SavePasswordAsync(Org, inSouth.Id, new(true, "north-password")));
+        await NotFound<ICodeRuleService>(r => r.GetAsync(Org, headOffice.Id));
         await NotFound<IQrCodeService>(q => q.ChangeStatusAsync(Org, inNorth.Id, QrLifecycleStatus.Archived)); // no qr.archive
         await Assert.ThrowsAsync<ForbiddenException>(() => Create(south.Id));
         await Assert.ThrowsAsync<ForbiddenException>(() => Create(null));
@@ -114,8 +185,8 @@ public sealed class TenantIsolationTests
         _app.ActAs(owner);
         await _app.Call<IMemberService>(m => m.SetStatusAsync(Org, member.Id, MembershipStatus.Suspended));
         _app.ActAs(member);
-        Assert.False((await _app.Call<Application.Services.Security.IAccessService, Application.Services.Security.AccessContext>(a => a.GetAsync())).Has("qr.view"));
-        await Assert.ThrowsAsync<SignInException>(() => _app.Call<IAuthService, AuthResult>(a => a.LoginAsync("ravi@example.com", TestApp.Password, null)));
+        Assert.False((await _app.Call<IAccessService, AccessContext>(a => a.GetAsync())).Has("qr.view"));
+        await Assert.ThrowsAsync<SignInException>(() => _app.Call<IAuthService, SignInResult>(a => a.LoginAsync("ravi@example.com", TestApp.Password, null)));
     }
 
     [Fact]

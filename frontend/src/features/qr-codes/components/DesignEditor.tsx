@@ -17,7 +17,7 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
   );
 }
 
-function Color({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function Color({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   const id = useId();
   return (
     <Box>

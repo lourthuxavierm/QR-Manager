@@ -10,6 +10,7 @@ import { PageHeader } from '../../../shared/components/PageHeader/PageHeader';
 import { ErrorNotice } from '../../../shared/components/PlanNotice/PlanNotice';
 import { useSave } from '../../../shared/hooks/useSave';
 import { useSubscription } from '../../billing/api';
+import { useWorkspace } from '../../branding/api';
 import { useCampaigns } from '../../campaigns/api';
 import { useTemplates } from '../../templates/api';
 import { qrCodesApi } from '../api';
@@ -48,13 +49,14 @@ export function CreateQrCodePage() {
   const { data: templates } = useTemplates(usePermission('template.view'));
   const { data: subscription } = useSubscription(usePermission('billing.view'));
   const { data: campaigns } = useCampaigns({ pageNumber: 1, pageSize: 100 }, usePermission('campaign.manage'));
+  const { data: workspace } = useWorkspace();
 
   const content = CONTENT_TYPES[type];
   const limit = subscription?.entitlements.find((e) => e.feature === 'dynamic_qr_limit');
   const dynamicUnavailable = !!subscription && !limit?.enabled;
   const left = limit?.enabled && limit.limit !== null && subscription ? Math.max(limit.limit - subscription.dynamicCodesUsed, 0) : null;
   // A stand-in of typical length: the server builds the real content, and a short link exists only after saving.
-  const svg = useQrSvg(mode === 'dynamic' ? 'https://qr.example.com/r/PREVIEW1' : Object.values(fields).join(' ').trim().slice(0, 800) || 'https://example.com', design);
+  const svg = useQrSvg(mode === 'dynamic' ? `${workspace?.shortLinkStart ?? 'https://qr.example.com/r/'}PREVIEW1` : Object.values(fields).join(' ').trim().slice(0, 800) || 'https://example.com', design);
   const create = useSave({
     save: (body: CreateQrCodeRequest) => qrCodesApi.create(body),
     refresh: ['qr-codes', 'dashboard', 'billing', 'campaigns'],
@@ -108,6 +110,7 @@ export function CreateQrCodePage() {
                   </Box>
                 ))}
               </Box>
+              {mode === 'dynamic' && workspace ? <Typography variant="body2" color="textSecondary" sx={{ mt: 1.5, overflowWrap: 'anywhere' }}>The link in this code starts with {workspace.shortLinkStart} and can’t change later.</Typography> : null}
               {dynamicUnavailable ? <Alert severity="info" sx={{ mt: 2 }} action={<Button color="inherit" size="small" component={NextLink} href="/billing">See plans</Button>}>Dynamic codes aren’t included in the {subscription.planName} plan.</Alert> : null}
             </Section>
           ) : null}

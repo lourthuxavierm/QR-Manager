@@ -15,12 +15,18 @@ public sealed class QrCode : AuditableEntity, ITenantOwned, IBranchScoped
     public long? BranchId { get; private set; }
     public string QrName { get; private set; } = string.Empty;
     public string? ShortCode { get; private set; }
+    /// <summary>The <see cref="CustomDomain"/> printed in a dynamic code; null is the platform's own domain. Set once, never changed.</summary>
+    public long? ShortDomainId { get; private set; }
     public QrType QrType { get; private set; }
     public QrMode QrMode { get; private set; }
     public QrLifecycleStatus LifecycleStatus { get; private set; }
     /// <summary>JSON: the entered fields and, for a static code, the exact text in the symbol.</summary>
     public string? EncodedPayload { get; private set; }
     public DateTime? ArchivedAt { get; private set; }
+    /// <summary>Set with the rows they describe, so a redirect knows without a query which rules to read.</summary>
+    public bool HasSchedule { get; private set; }
+    public bool HasPassword { get; private set; }
+    public bool HasVisitorRules { get; private set; }
 
     public static QrCode CreateStatic(long organizationId, long? branchId, string name, QrType type, string payloadJson) => new()
     {
@@ -32,7 +38,7 @@ public sealed class QrCode : AuditableEntity, ITenantOwned, IBranchScoped
         EncodedPayload = Guard.Required(payloadJson, 20_000, "Content"),
     };
 
-    public static QrCode CreateDynamic(long organizationId, long? branchId, string name, QrType type, string shortCode)
+    public static QrCode CreateDynamic(long organizationId, long? branchId, string name, QrType type, string shortCode, long? shortDomainId = null)
     {
         if (type is not (QrType.Url or QrType.Social))
             throw new ArgumentException("Only website and social link codes can be dynamic.");
@@ -44,6 +50,7 @@ public sealed class QrCode : AuditableEntity, ITenantOwned, IBranchScoped
             QrType = type,
             QrMode = QrMode.Dynamic,
             ShortCode = Guard.Required(shortCode, 50, "Short code"),
+            ShortDomainId = shortDomainId,
         };
     }
 
@@ -74,6 +81,12 @@ public sealed class QrCode : AuditableEntity, ITenantOwned, IBranchScoped
 
     /// <summary>Platform safety review only.</summary>
     public void Block() => LifecycleStatus = QrLifecycleStatus.Blocked;
+
+    public void MarkRules(bool? schedule = null, bool? password = null, bool? visitorRules = null)
+    {
+        EnsureDestinationEditable();
+        (HasSchedule, HasPassword, HasVisitorRules) = (schedule ?? HasSchedule, password ?? HasPassword, visitorRules ?? HasVisitorRules);
+    }
 
     public void EnsureDestinationEditable()
     {

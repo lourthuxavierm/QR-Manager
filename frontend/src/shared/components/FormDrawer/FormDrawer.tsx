@@ -25,7 +25,7 @@ export function FormDrawer({
 }: Props) {
   return (
     <Drawer anchor="right" open={open} onClose={onClose}
-      slotProps={{ paper: { sx: { width, display: 'flex', flexDirection: 'column' } } }}
+      slotProps={{ paper: { sx: { width, maxWidth: '100%', display: 'flex', flexDirection: 'column' } } }}
     >
       <Box sx={{ px: 3, py: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
         <Typography variant="h6">{title}</Typography>

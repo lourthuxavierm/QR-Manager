@@ -1,5 +1,6 @@
 using System.Text.Json;
 using QrManager.Application.Common.Exceptions;
+using QrManager.Application.Common.Models;
 using QrManager.Domain.Common;
 
 namespace QrManager.Application.Services.QrCodes;
@@ -11,7 +12,6 @@ public sealed record QrDesignSpec(
     string ForegroundColor = "#000000", string BackgroundColor = "#FFFFFF", string? EyeColor = null,
     string ModulePattern = "square", string EyePattern = "square", string? FrameText = null, string? Logo = null)
 {
-    public const int MaxLogoBytes = 150 * 1024;
     /// <summary>Minimum contrast between the code and its background. Lower values fail in poor light.</summary>
     public const double MinContrast = 4.0;
 
@@ -35,7 +35,7 @@ public sealed record QrDesignSpec(
             if (Luminance(color) >= Luminance(spec.BackgroundColor)) throw new AppException("The code must be darker than its background, or many phones can't read it.");
             if (Contrast(color, spec.BackgroundColor) < MinContrast) throw new AppException("These colours are too similar to scan reliably. Use a darker code or a lighter background.");
         }
-        if (spec.Logo is not null) CheckLogo(spec.Logo);
+        if (spec.Logo is not null) ImageDataUrl.Check(spec.Logo);
         return spec;
     }
 
@@ -57,23 +57,5 @@ public sealed record QrDesignSpec(
             return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
         }
         return 0.2126 * Channel(1) + 0.7152 * Channel(3) + 0.0722 * Channel(5);
-    }
-
-    private static void CheckLogo(string logo)
-    {
-        const string bad = "The logo must be a PNG or JPEG image of 150 KB or less.";
-        var comma = logo.IndexOf(',');
-        if (comma < 0 || logo.Length > MaxLogoBytes * 4 / 3 + 100) throw new AppException(bad);
-        byte[] bytes;
-        try { bytes = Convert.FromBase64String(logo[(comma + 1)..]); }
-        catch (FormatException) { throw new AppException(bad); }
-        // The bytes must be the image type they claim; SVG is refused because it can carry scripts.
-        var ok = logo[..comma] switch
-        {
-            "data:image/png;base64" => bytes.AsSpan().StartsWith(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }),
-            "data:image/jpeg;base64" => bytes.AsSpan().StartsWith(new byte[] { 0xFF, 0xD8, 0xFF }),
-            _ => false,
-        };
-        if (!ok || bytes.Length > MaxLogoBytes) throw new AppException(bad);
     }
 }

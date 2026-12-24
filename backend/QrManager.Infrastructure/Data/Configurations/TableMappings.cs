@@ -15,6 +15,11 @@ public static class TableMappings
         modelBuilder.Entity<RefreshToken>().ToTable("refresh_tokens");
         modelBuilder.Entity<SignupRequest>().ToTable("signup_requests");
         modelBuilder.Entity<PasswordResetToken>().ToTable("password_reset_tokens");
+        modelBuilder.Entity<UserAuthenticator>().ToTable("user_authenticators");
+        modelBuilder.Entity<UserRecoveryCode>().ToTable("user_recovery_codes");
+        modelBuilder.Entity<UserExternalLogin>().ToTable("user_external_logins");
+        modelBuilder.Entity<ExternalSignIn>().ToTable("external_sign_ins");
+        modelBuilder.Entity<SignInChallenge>().ToTable("sign_in_challenges");
         modelBuilder.Entity<Organization>().ToTable("organizations");
         modelBuilder.Entity<OrganizationMembership>().ToTable("organization_users");
         modelBuilder.Entity<OrganizationInvitation>().ToTable("organization_invitations");
@@ -30,6 +35,11 @@ public static class TableMappings
         modelBuilder.Entity<QrTag>().ToTable("qr_tags");
         modelBuilder.Entity<QrCodeTag>().ToTable("qr_code_tag_mappings").HasKey(x => new { x.OrganizationId, x.QrCodeId, x.TagId });
         modelBuilder.Entity<QrTemplate>().ToTable("qr_templates");
+        modelBuilder.Entity<QrSchedule>().ToTable("qr_schedules");
+        modelBuilder.Entity<QrPasswordSetting>().ToTable("qr_password_settings");
+        modelBuilder.Entity<QrRule>().ToTable("qr_rules");
+        modelBuilder.Entity<QrRuleCondition>().ToTable("qr_rule_conditions");
+        modelBuilder.Entity<QrRuleDestination>().ToTable("qr_rule_destinations");
 
         modelBuilder.Entity<Campaign>().ToTable("campaigns");
         modelBuilder.Entity<CampaignQrCode>().ToTable("campaign_qr_codes").HasKey(x => new { x.OrganizationId, x.CampaignId, x.QrCodeId });
@@ -44,11 +54,20 @@ public static class TableMappings
         modelBuilder.Entity<Invoice>().ToTable("invoices");
         modelBuilder.Entity<InvoiceLine>().ToTable("invoice_line_items");
         modelBuilder.Entity<PaymentTransaction>().ToTable("payment_transactions");
+        modelBuilder.Entity<PaymentGatewayEvent>().ToTable("payment_gateway_events");
         modelBuilder.Entity<ApiKey>().ToTable("api_keys");
         modelBuilder.Entity<ApiKeyScope>().ToTable("api_key_scopes").HasKey(x => new { x.ApiKeyId, x.ScopeCode });
+        modelBuilder.Entity<ApiUsageLog>().ToTable("api_usage_logs");
+        modelBuilder.Entity<ReminderSettings>().ToTable("reminder_settings");
 
         modelBuilder.Entity<AuditLog>().ToTable("audit_logs");
+        modelBuilder.Entity<SecurityEvent>().ToTable("security_events");
+        modelBuilder.Entity<WebhookEndpoint>().ToTable("webhook_endpoints");
+        modelBuilder.Entity<WebhookDelivery>().ToTable("webhook_deliveries");
         modelBuilder.Entity<AbuseReport>().ToTable("abuse_reports");
         modelBuilder.Entity<BlockedDomain>().ToTable("blocked_domains");
+
+        modelBuilder.Entity<CustomDomain>().ToTable("domain_verifications");
+        modelBuilder.Entity<OrganizationBranding>().ToTable("organization_branding");
     }
 }

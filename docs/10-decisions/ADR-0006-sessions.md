@@ -14,4 +14,4 @@
 
 ## Not built
 
-Two-step verification, sign-in with Google or Microsoft, and a list of active sessions.
+A list of active sessions. Two-step verification and sign-in with Google are in [ADR-0008](ADR-0008-two-step-and-google.md).

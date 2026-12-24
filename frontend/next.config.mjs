@@ -17,14 +17,19 @@ try {
   /* ignore malformed value; 'self' still applies */
 }
 
+// Razorpay Standard Checkout: its script runs in our page and shows the payment form in a frame. Razorpay publishes no official
+// list of hosts, so check the report-only violations in staging with test keys before enforcing the policy.
+const razorpay = { script: 'https://checkout.razorpay.com', frame: 'https://api.razorpay.com https://checkout.razorpay.com', connect: 'https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com' };
+
 const cspDirectives = [
   "default-src 'self'",
-  `connect-src 'self'${publicApiOrigin ? ` ${publicApiOrigin}` : ''}`,
+  `connect-src 'self'${publicApiOrigin ? ` ${publicApiOrigin}` : ''} ${razorpay.connect}`,
+  `frame-src 'self' ${razorpay.frame}`,
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'", // MUI/Emotion injects inline styles
   // TODO: move to nonce-based script-src; 'unsafe-inline' is needed now for Next inline bootstrap scripts.
-  `script-src 'self' 'unsafe-inline'${isProd ? '' : " 'unsafe-eval'"}`,
+  `script-src 'self' 'unsafe-inline' ${razorpay.script}${isProd ? '' : " 'unsafe-eval'"}`,
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -39,7 +44,7 @@ const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-Frame-Options', value: 'DENY' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com")' },
   { key: cspHeaderName, value: cspDirectives },
   ...(isProd ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }] : []),
 ];

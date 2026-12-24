@@ -9,6 +9,7 @@ import NextLink from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useMemo } from 'react';
 import { useAuthStore } from '../../core/auth';
+import { useWorkspace } from '../../features/branding/api';
 import { BrandMark } from '../../shared/components/BrandMark/BrandMark';
 import { SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_WIDTH, shellTokens } from '../../theme/shellTokens';
 import { activeItem, visibleNavigation } from '../navigation';
@@ -18,6 +19,7 @@ const c = shellTokens.colors;
 
 export function Sidebar() {
   const theme = useTheme();
+  const brand = useWorkspace().data?.brand;
   const isDesktop = useMediaQuery(theme.breakpoints.up('lg'));
   const pathname = usePathname();
   const permissions = useAuthStore((s) => s.permissionSet);
@@ -45,7 +47,7 @@ export function Sidebar() {
       }}
     >
       <Box sx={{ minHeight: shellTokens.dimensions.headerHeight, px: collapsed ? 1 : 2, display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', borderBottom: `1px solid ${c.sidebarBorder}`, flexShrink: 0 }}>
-        {collapsed ? null : <BrandMark onDark />}
+        {collapsed ? null : <BrandMark onDark brand={brand} />}
         <Tooltip title={toggleLabel} placement="right">
           <IconButton aria-label={toggleLabel} onClick={isDesktop ? toggleSidebar : () => setMobileNavOpen(false)} sx={{ color: c.sidebarText, '&:hover': { bgcolor: c.sidebarHover }, '&.Mui-focusVisible': focus }}>
             {!isDesktop ? <CloseIcon /> : collapsed ? <KeyboardDoubleArrowRightIcon /> : <KeyboardDoubleArrowLeftIcon />}

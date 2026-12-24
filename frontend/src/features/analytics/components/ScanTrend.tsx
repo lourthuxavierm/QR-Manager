@@ -1,6 +1,6 @@
 import { Box, Typography } from '@mui/material';
 import { useEffect, useRef, useState } from 'react';
-import { formatDate, formatNumber } from '../../../shared/utils/format';
+import { formatDate, formatNumber, humanize } from '../../../shared/utils/format';
 import type { DailyScans } from '../api';
 
 const HEIGHT = 240;
@@ -13,8 +13,8 @@ export function axisTop(max: number): number {
   return [1, 2, 4, 5, 10].map((m) => m * power).find((v) => v >= max)!;
 }
 
-/** Scans per day as columns. Arrow keys or the pointer show one day's value; the table under the chart lists them all. */
-export function ScanTrend({ data }: { data: DailyScans[] }) {
+/** Scans (or another count) per day as columns. Arrow keys or the pointer show one day's value; the table under the chart lists them all. */
+export function ScanTrend({ data, unit = ['scan', 'scans'] }: { data: DailyScans[]; unit?: [one: string, many: string] }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
   const [active, setActive] = useState<number | null>(null);
@@ -41,7 +41,7 @@ export function ScanTrend({ data }: { data: DailyScans[] }) {
     <Box ref={box} sx={{ position: 'relative', width: '100%' }}>
       <Box
         component="svg" width="100%" height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} role="img" tabIndex={0}
-        aria-label={`Scans per day, ${formatDate(data[0]?.date)} to ${formatDate(data.at(-1)?.date)}, ${formatNumber(total)} in total. Use the arrow keys to read each day.`}
+        aria-label={`${humanize(unit[1])} per day, ${formatDate(data[0]?.date)} to ${formatDate(data.at(-1)?.date)}, ${formatNumber(total)} in total. Use the arrow keys to read each day.`}
         onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); const i = Math.floor((e.clientX - r.left - PAD.left) / step); setActive(i >= 0 && i < data.length ? i : null); }}
         onPointerLeave={() => setActive(null)} onBlur={() => setActive(null)}
         onKeyDown={(e) => { if (e.key === 'ArrowRight') { move(1); e.preventDefault(); } if (e.key === 'ArrowLeft') { move(-1); e.preventDefault(); } }}
@@ -70,7 +70,7 @@ export function ScanTrend({ data }: { data: DailyScans[] }) {
       </Box>
       {shown && active !== null ? (
         <Box role="status" sx={{ position: 'absolute', top: 0, left: Math.min(Math.max(PAD.left + (active + 0.5) * step, 70), width - 70), transform: 'translateX(-50%)', px: 1.25, py: 0.75, bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 1, boxShadow: 2, pointerEvents: 'none', whiteSpace: 'nowrap' }}>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>{formatNumber(shown.scans)} {shown.scans === 1 ? 'scan' : 'scans'}</Typography>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>{formatNumber(shown.scans)} {unit[shown.scans === 1 ? 0 : 1]}</Typography>
           <Typography variant="caption" color="textSecondary">{formatDate(shown.date)}</Typography>
         </Box>
       ) : null}

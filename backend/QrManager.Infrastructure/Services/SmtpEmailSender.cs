@@ -30,7 +30,8 @@ public sealed class SmtpEmailSender(IConfiguration configuration, IHostEnvironme
         if (section["Username"] is { Length: > 0 } user) client.Credentials = new NetworkCredential(user, section["Password"]);
         using var message = new MailMessage(new MailAddress(section["SenderEmail"] ?? "no-reply@qrmanager.local", section["SenderName"] ?? "Antony QR Manager"), new MailAddress(to))
         {
-            Subject = subject,
+            // Names typed by people are part of some subjects: a line break would make the mail library refuse the message.
+            Subject = string.Concat(subject.Select(c => char.IsControl(c) ? ' ' : c)),
             Body = body,
         };
         await client.SendMailAsync(message, ct);

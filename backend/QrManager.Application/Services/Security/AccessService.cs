@@ -14,6 +14,8 @@ public sealed class AccessContext
     public long OrganizationId { get; init; }
     public long? UserId { get; init; }
     public bool IsActive { get; init; }
+    /// <summary>The organization requires two-step verification and this person has not turned it on: no access until they do.</summary>
+    public bool NeedsTwoStep { get; init; }
     public bool IsOwner { get; init; }
     public bool HasEverything { get; init; }
     public IReadOnlySet<string> OrganizationWide { get; init; } = new HashSet<string>();
@@ -62,9 +64,12 @@ public sealed class AccessService(
     {
         var membership = await memberships.Query().FirstOrDefaultSafeAsync(
             m => m.UserId == userId && m.OrganizationId == organizationId && m.MembershipStatus == MembershipStatus.Active, ct);
-        if (membership is null || !await IsUsableAsync(organizationId, ct)
-            || !await users.Query().AnySafeAsync(u => u.Id == userId && u.RecordStatus == RecordStatus.Active, ct))
-            return AccessContext.None;
+        if (membership is null) return AccessContext.None;
+        // Single values, not entities: services that lock a person's row must load it after they hold the lock.
+        var requiresTwoStep = await organizations.Query().Where(o => o.Id == organizationId && o.RecordStatus == RecordStatus.Active).Select(o => (bool?)o.RequireTwoStep).FirstOrDefaultSafeAsync(ct);
+        var hasTwoStep = await users.Query().Where(u => u.Id == userId && u.RecordStatus == RecordStatus.Active).Select(u => (bool?)u.MfaEnabled).FirstOrDefaultSafeAsync(ct);
+        if (requiresTwoStep is null || hasTwoStep is null) return AccessContext.None;
+        if (requiresTwoStep.Value && !hasTwoStep.Value) return new AccessContext { OrganizationId = organizationId, UserId = userId, NeedsTwoStep = true };
 
         var assignments = await userRoles.Query().Where(r => r.UserId == userId && r.OrganizationId == organizationId).ToListSafeAsync(ct);
         var roleIds = assignments.Select(a => a.RoleId).Distinct().ToList();

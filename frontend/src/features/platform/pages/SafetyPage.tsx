@@ -13,7 +13,7 @@ import { StatusChip } from '../../../shared/components/StatusChip/StatusChip';
 import { useSave } from '../../../shared/hooks/useSave';
 import { formatDate, formatDateTime } from '../../../shared/utils/format';
 
-interface Report { id: number; qrCodeId: number | null; qrName: string | null; organizationName: string | null; url: string | null; reason: string; details: string | null; reporterEmail: string | null; status: string; createdAt: string }
+interface Report { id: number; qrCodeId: number | null; qrName: string | null; organizationName: string | null; url: string | null; reason: string; details: string | null; reporterEmail: string | null; status: string; createdAt: string; hasPassword: boolean; otherUrls: string[] }
 interface BlockedDomain { id: number; domain: string; reason: string | null; isActive: boolean; createdAt: string }
 
 export function SafetyPage() {
@@ -30,7 +30,7 @@ export function SafetyPage() {
       <FormControlLabel sx={{ mb: 1 }} control={<Switch checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />} label="Open reports only" />
       <DataTable rows={reports.data ?? []} loading={reports.isLoading} error={reports.error} onRetry={() => void reports.refetch()} getRowKey={(r) => r.id} exportFileName="abuse-reports" emptyTitle="No reports" emptyDescription="Reports from the public form appear here." columns={[
         { id: 'time', label: 'Reported', exportValue: (r) => r.createdAt, render: (r) => formatDateTime(r.createdAt) },
-        { id: 'url', label: 'Link', exportValue: (r) => r.url, render: (r) => <Box sx={{ maxWidth: 300, overflowWrap: 'anywhere' }}>{r.url ?? '—'}</Box> },
+        { id: 'url', label: 'Link', exportValue: (r) => [r.url, ...r.otherUrls].join(' '), render: (r) => <Box sx={{ maxWidth: 300, overflowWrap: 'anywhere' }}>{r.url ?? '—'}{r.otherUrls.map((url) => <Typography key={url} variant="body2" color="textSecondary">Also opens {url}</Typography>)}{r.hasPassword ? <Typography variant="body2" color="textSecondary">Asks visitors for a password</Typography> : null}</Box> },
         { id: 'owner', label: 'QR code', exportValue: (r) => `${r.qrName} / ${r.organizationName}`, render: (r) => <><Typography variant="body2">{r.qrName ?? '—'}</Typography><Typography variant="body2" color="textSecondary">{r.organizationName}</Typography></> },
         { id: 'reason', label: 'Reason', exportValue: (r) => r.reason, render: (r) => <Box sx={{ maxWidth: 260, overflowWrap: 'anywhere' }}>{r.reason}{r.details ? `: ${r.details}` : ''}</Box> },
         { id: 'status', label: 'Status', exportValue: (r) => r.status, render: (r) => <StatusChip status={r.status} label={r.status === 'actioned' ? 'Blocked' : r.status === 'rejected' ? 'Dismissed' : undefined} /> },

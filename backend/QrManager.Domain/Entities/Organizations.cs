@@ -15,12 +15,16 @@ public sealed class Organization : MasterEntity
     public string? TaxIdentifier { get; private set; }
     public string DefaultCurrency { get; private set; } = "INR";
     public string Timezone { get; private set; } = "Asia/Kolkata";
+    /// <summary>Members without two-step verification can't use this organization's data.</summary>
+    public bool RequireTwoStep { get; private set; }
 
     public static Organization Create(string name, string slugSuffix)
     {
         var clean = Guard.Required(name, 200, "Organization name");
         return new Organization { Name = clean, Slug = $"{Slugify(clean)}-{slugSuffix}" };
     }
+
+    public void SetTwoStepRequirement(bool required) => RequireTwoStep = required;
 
     public void UpdateProfile(string name, string? legalName, string? taxIdentifier, string timezone)
     {
@@ -34,9 +38,10 @@ public sealed class Organization : MasterEntity
     /// <summary>The calendar day of an instant in this organization's time zone (scan reports are daily).</summary>
     public DateOnly LocalDate(DateTime utc) => LocalDate(Timezone, utc);
 
-    public static DateOnly LocalDate(string timezone, DateTime utc) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc),
-            TimeZoneInfo.TryFindSystemTimeZoneById(timezone, out var zone) ? zone : TimeZoneInfo.Utc));
+    public static DateOnly LocalDate(string timezone, DateTime utc) => DateOnly.FromDateTime(LocalTime(timezone, utc));
+
+    public static DateTime LocalTime(string timezone, DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.TryFindSystemTimeZoneById(timezone, out var zone) ? zone : TimeZoneInfo.Utc);
 
     private static string Slugify(string name)
     {

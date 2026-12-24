@@ -68,6 +68,21 @@ public interface IScanStore
     Task SaveAsync(IReadOnlyList<QueuedScan> scans, CancellationToken ct = default);
 }
 
+/// <summary>Encrypts secrets that must be read back, such as authenticator keys and webhook signing secrets. Never use it for passwords.</summary>
+public interface ISecretProtector
+{
+    /// <param name="purpose">Binds the result to its use: text protected for one purpose can't be opened for another.</param>
+    string Protect(string plainText, string purpose);
+    string Unprotect(string protectedText, string purpose);
+}
+
+/// <summary>A job of the daily maintenance worker. Runs in the platform scope and must be safe to repeat and to run on several instances.</summary>
+public interface IDailyTask
+{
+    string Name { get; }
+    Task RunAsync(CancellationToken ct = default);
+}
+
 public interface IDatabaseMaintenance
 {
     Task<bool> CanConnectAsync(CancellationToken ct = default);

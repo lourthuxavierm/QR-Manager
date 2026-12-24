@@ -15,6 +15,11 @@ public static class Features
     public const string TeamMembers = "team_members";
     public const string BulkGeneration = "bulk_generation";
     public const string ApiAccess = "api_access";
+    public const string CodeRules = "code_rules";
+    public const string Webhooks = "webhooks";
+    public const string CustomDomain = "custom_domain";
+    public const string WhiteLabel = "white_label";
+    public const string AdvancedAudit = "advanced_audit";
 }
 
 public sealed record EntitlementDto(string Feature, bool Enabled, long? Limit);
@@ -41,6 +46,8 @@ public sealed class EntitlementService(IRepository<SubscriptionPlan> plans, IRep
         [Features.DynamicQr] = ("Dynamic QR codes", "are"), [Features.Analytics] = ("Scan analytics", "is"), [Features.Campaigns] = ("Campaigns", "are"),
         [Features.Branches] = ("Branches", "are"), [Features.TeamMembers] = ("Team members", "are"),
         [Features.BulkGeneration] = ("Bulk generation", "is"), [Features.ApiAccess] = ("API access", "is"),
+        [Features.CodeRules] = ("Schedules, passwords and visitor rules", "are"), [Features.Webhooks] = ("Webhooks", "are"),
+        [Features.CustomDomain] = ("Custom domains", "are"), [Features.WhiteLabel] = ("Your own branding", "is"), [Features.AdvancedAudit] = ("The extended audit log", "is"),
     };
 
     public async Task<PlanAccess> GetAsync(long organizationId, CancellationToken ct = default)

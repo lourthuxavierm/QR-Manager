@@ -10,7 +10,7 @@ using QrManager.Domain.Enums;
 
 namespace QrManager.Application.Services.Organizations;
 
-public sealed record OrganizationDto(long Id, string Name, string Slug, string? LegalName, string? TaxIdentifier, string DefaultCurrency, string Timezone);
+public sealed record OrganizationDto(long Id, string Name, string Slug, string? LegalName, string? TaxIdentifier, string DefaultCurrency, string Timezone, bool RequireTwoStep);
 public sealed record UpdateOrganizationRequest(string Name, string? LegalName, string? TaxIdentifier, string Timezone);
 
 public sealed record BranchDto(long Id, string Code, string Name, string? Email, string? Phone, string? AddressLine1, string? City, string? State, string? PostalCode, RecordStatus Status);
@@ -95,6 +95,6 @@ public sealed class OrganizationService(IRepository<Organization> organizations,
         return branch is not null && (await access.GetAsync(ct)).Covers("branches.manage", id) ? branch : throw new NotFoundException("Branch not found.");
     }
 
-    private static OrganizationDto Map(Organization o) => new(o.Id, o.Name, o.Slug, o.LegalName, o.TaxIdentifier, o.DefaultCurrency, o.Timezone);
+    private static OrganizationDto Map(Organization o) => new(o.Id, o.Name, o.Slug, o.LegalName, o.TaxIdentifier, o.DefaultCurrency, o.Timezone, o.RequireTwoStep);
     private static BranchDto Map(Branch b) => new(b.Id, b.BranchCode, b.BranchName, b.Email, b.Phone, b.AddressLine1, b.City, b.State, b.PostalCode, b.RecordStatus);
 }

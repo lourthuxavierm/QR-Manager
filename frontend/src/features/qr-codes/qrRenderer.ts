@@ -115,6 +115,8 @@ const channel = (hex: string, at: number) => {
 };
 const luminance = (hex: string) => 0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
 
+export const contrastWithWhite = (hex: string) => 1.05 / (luminance(hex) + 0.05);
+
 /** The API's design rules, checked while choosing colours. Null when the design is fine. */
 export function designProblem(design: QrDesign): string | null {
   const background = luminance(design.backgroundColor);

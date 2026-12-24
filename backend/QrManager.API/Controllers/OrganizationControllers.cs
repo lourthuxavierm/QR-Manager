@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using QrManager.API.Authorization;
 using QrManager.Application.Common.Models;
+using QrManager.Application.Services.Notifications;
 using QrManager.Application.Services.Organizations;
 using QrManager.Application.Services.Security;
 using QrManager.Domain.Enums;
@@ -18,6 +19,17 @@ public sealed class OrganizationController(IOrganizationService organizations) :
 
     [RequirePermission("organization.manage"), HttpPut]
     public async Task<IActionResult> Update(UpdateOrganizationRequest body, CancellationToken ct) => OkResponse(await organizations.UpdateAsync(OrgId, body, ct));
+}
+
+/// <summary>Which reminder emails the organization wants.</summary>
+[Route("api/v1/organization/reminders")]
+public sealed class ReminderSettingsController(IReminderSettingsService settings) : BaseApiController
+{
+    [RequirePermission("organization.view"), HttpGet]
+    public async Task<IActionResult> Get(CancellationToken ct) => OkResponse(await settings.GetAsync(OrgId, ct));
+
+    [RequirePermission("organization.manage"), HttpPut]
+    public async Task<IActionResult> Update(ReminderSettingsDto body, CancellationToken ct) => OkResponse(await settings.UpdateAsync(OrgId, body, ct));
 }
 
 [Route("api/v1/branches")]
@@ -106,9 +118,18 @@ public sealed class RoleController(IMemberService members) : BaseApiController
 }
 
 [Route("api/v1/audit-logs")]
-public sealed class AuditLogController(IAuditLogService audit) : BaseApiController
+public sealed class AuditLogController(IAuditLogService audit, ISecurityEventService security) : BaseApiController
 {
     [RequirePermission("audit.view"), HttpGet]
-    public async Task<IActionResult> List([FromQuery] PagedQuery query, [FromQuery] string? entityType, [FromQuery] long? entityId, CancellationToken ct) =>
-        OkResponse(await audit.ListAsync(OrgId, query, entityType, entityId, ct));
+    public async Task<IActionResult> List([FromQuery] PagedQuery query, [FromQuery] AuditFilter filter, CancellationToken ct) => OkResponse(await audit.ListAsync(OrgId, query, filter, ct));
+
+    [RequirePermission("audit.view"), HttpGet("options")]
+    public async Task<IActionResult> Options(CancellationToken ct) => OkResponse(await audit.GetOptionsAsync(OrgId, ct));
+
+    [RequirePermission("audit.view"), HttpGet("export")]
+    public async Task<IActionResult> Export([FromQuery] string? search, [FromQuery] AuditFilter filter, CancellationToken ct) => FileResponse(await audit.ExportAsync(OrgId, search, filter, ct));
+
+    /// <summary>Sign-in, password and key events, for the owner.</summary>
+    [RequirePermission("audit.view"), HttpGet("security")]
+    public async Task<IActionResult> Security([FromQuery] PagedQuery query, CancellationToken ct) => OkResponse(await security.ListAsync(OrgId, query, ct));
 }

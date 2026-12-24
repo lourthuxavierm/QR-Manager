@@ -20,7 +20,8 @@ public sealed class RequirePermissionAttribute(string code) : Attribute, IAsyncA
         var http = context.HttpContext;
         if (http.User.Identity?.IsAuthenticated != true) return; // [Authorize] answers 401
         var access = await http.RequestServices.GetRequiredService<IAccessService>().GetAsync(http.RequestAborted);
-        if (!access.Has(Code)) context.Result = Forbidden.Result(http, "Your role doesn't allow this. Ask an administrator for access.");
+        if (access.NeedsTwoStep) context.Result = Forbidden.TwoStep(http);
+        else if (!access.Has(Code)) context.Result = Forbidden.Result(http, "Your role doesn't allow this. Ask an administrator for access.");
     }
 }
 
@@ -28,17 +29,29 @@ public sealed class RequirePermissionAttribute(string code) : Attribute, IAsyncA
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class RequireMemberAttribute : Attribute, IAsyncAuthorizationFilter
 {
+    /// <summary>For what a person needs in order to set up two-step verification. Never for organization data.</summary>
+    public bool AllowWithoutTwoStep { get; init; }
+
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         var http = context.HttpContext;
         if (http.User.Identity?.IsAuthenticated != true) return;
         var access = await http.RequestServices.GetRequiredService<IAccessService>().GetAsync(http.RequestAborted);
-        if (!access.IsActive || access.UserId is null) context.Result = Forbidden.Result(http, "Sign in as a member of this organization.");
+        if (access.NeedsTwoStep)
+        {
+            if (!AllowWithoutTwoStep) context.Result = Forbidden.TwoStep(http);
+        }
+        else if (!access.IsActive || access.UserId is null) context.Result = Forbidden.Result(http, "Sign in as a member of this organization.");
     }
 }
 
 internal static class Forbidden
 {
-    public static ObjectResult Result(HttpContext http, string message) =>
-        new(ApiResponse<object>.Fail(message, null, http.TraceIdentifier)) { StatusCode = StatusCodes.Status403Forbidden };
+    public const string TwoStepRequiredCode = "TWO_STEP_REQUIRED";
+
+    public static ObjectResult TwoStep(HttpContext http) =>
+        Result(http, "Your organization requires two-step verification. Turn it on under My account to continue.", [TwoStepRequiredCode]);
+
+    public static ObjectResult Result(HttpContext http, string message, List<string>? errors = null) =>
+        new(ApiResponse<object>.Fail(message, errors, http.TraceIdentifier)) { StatusCode = StatusCodes.Status403Forbidden };
 }

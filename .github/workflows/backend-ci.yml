@@ -18,6 +18,7 @@ env:
   BackgroundJobs__Enabled: 'false'
   Database__AutoMigrate: 'false'
   Jwt__Secret: ci-only-secret-ci-only-secret-ci-only
+  Encryption__Key: ci-only-encryption-key-ci-only-key-1234
   ConnectionStrings__DefaultConnection: 'Host=localhost;Port=5432;Database=qrmanager_ci;Username=postgres;Password=postgres'
   PGHOST: localhost
   PGUSER: postgres

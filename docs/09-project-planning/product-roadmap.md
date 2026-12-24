@@ -18,4 +18,4 @@ Infrastructure, testing, security review, customer feedback and support readines
 
 ## State on 24 December 2026
 
-The code for phases 1 to 5 is written. None is released: the gates in the [release plan](release-plan.md) are open. Phase 6 has not started.
+The code for phases 1 to 6 is written. None is released: the gates in the [release plan](release-plan.md) are open.

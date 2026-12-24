@@ -20,8 +20,20 @@ public enum InvoiceStatus { Draft, Issued, Paid, Void, Overdue }
 
 public enum PaymentStatus { Pending, Authorized, Succeeded, Failed, Refunded, PartiallyRefunded }
 
+public enum PaymentReviewReason { InvoicePaid, InvoiceVoid, AmountMismatch }
+
 public enum JobStatus { Queued, Running, Completed, Failed, Cancelled }
 
 public enum BulkItemStatus { Pending, Success, Failed, Skipped }
 
+public enum DomainStatus { Pending, Verified, Revoked }
+public enum WebhookDeliveryStatus { Pending, Succeeded, Failed, Cancelled }
+
+/// <summary>Who caused an audit row. Staff is the platform team acting on a customer's organization.</summary>
+public enum AuditActorType { User, ApiKey, Staff, System }
+
+public enum SecuritySeverity { Info, Low, Medium, High, Critical }
+
 public enum AbuseReviewStatus { Open, UnderReview, Actioned, Rejected, Closed }
+
+public enum ExternalSignInPurpose { SignIn, Link }

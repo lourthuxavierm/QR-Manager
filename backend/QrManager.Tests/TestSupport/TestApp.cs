@@ -3,6 +3,9 @@ using QrManager.Application;
 using QrManager.Application.Common.Interfaces;
 using QrManager.Application.Common.Models;
 using QrManager.Application.Services.Auth;
+using QrManager.Application.Services.Billing;
+using QrManager.Application.Services.Notifications;
+using QrManager.Application.Services.Branding;
 using QrManager.Domain.Entities;
 using QrManager.Domain.Enums;
 
@@ -27,7 +30,7 @@ public sealed record SentEmail(string To, string Subject, string Body)
 }
 
 /// <summary>The real services on in-memory tables. Each call runs in its own scope, like a request.</summary>
-public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrMatrixEncoder, IScanQueue
+public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrMatrixEncoder, IScanQueue, ISecretProtector
 {
     public const string Password = "correct-horse-battery";
     private readonly ServiceProvider _provider;
@@ -45,18 +48,35 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
         services.AddScoped(typeof(IRepository<>), typeof(InMemoryRepository<>));
         services.AddScoped<IUnitOfWork, InMemoryUnitOfWork>();
         services.AddScoped<IScanStore, InMemoryScanStore>();
+        services.AddSingleton<IReminderLedger, InMemoryReminderLedger>();
+        services.AddScoped<IApiUsageCleaner, InMemoryApiUsageCleaner>();
+        services.AddScoped<IWebhookStore, InMemoryWebhookStore>();
+        services.AddScoped<IRetentionStore, InMemoryRetentionStore>();
+        services.AddSingleton<IWebhookSender>(WebhookReceiver);
+        services.AddSingleton<IRequestContext>(Request);
         services.AddSingleton<IEmailSender>(this);
         services.AddSingleton<ITokenService>(this);
         services.AddSingleton<IPasswordHasher>(this);
         services.AddSingleton<IQrMatrixEncoder>(this);
         services.AddSingleton<IScanQueue>(this);
+        services.AddSingleton<ISecretProtector>(this);
+        services.AddSingleton<IPaymentGateway>(Gateway);
+        services.AddSingleton<IDnsLookup>(Dns);
+        services.AddSingleton<IExternalIdentityProvider>(Google);
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 
     public InMemoryDatabase Database { get; } = new();
     public FakeCurrentUser Caller { get; } = new();
     public FakeClock Clock { get; } = new();
+    public FakePaymentGateway Gateway { get; } = new();
+    public FakeDns Dns { get; } = new();
+    public FakeWebhookReceiver WebhookReceiver { get; } = new();
+    public FakeRequestContext Request { get; } = new();
+    public FakeIdentityProvider Google { get; } = new();
     public List<SentEmail> Emails { get; } = [];
+    /// <summary>Makes the mail server refuse the addresses it returns true for.</summary>
+    public Func<string, bool> RefusesEmail { get; set; } = _ => false;
     public List<QueuedScan> Scans { get; } = [];
 
     public async Task<TResult> Call<TService, TResult>(Func<TService, Task<TResult>> call) where TService : notnull
@@ -96,20 +116,24 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
         var role = await Call<Application.Services.Organizations.IMemberService, Application.Services.Organizations.RoleDto>(m =>
             m.SaveRoleAsync(organization, null, new($"Role {email}", null, [.. permissions])));
         await Call<Application.Services.Organizations.IMemberService>(m => m.InviteAsync(organization, new(email, role.Id, branchId)));
-        var user = (await Call<IAuthService, AuthResult>(a => a.AcceptInvitationAsync(Emails[^1].Token, "Ravi Das", Password, null))).User;
+        var user = (await Call<IAuthService, SignInResult>(a => a.AcceptInvitationAsync(Emails[^1].Token, "Ravi Das", Password, null))).RequireSession().User;
         ActAs(user);
         return user;
     }
 
     Task IEmailSender.SendAsync(string to, string subject, string body, CancellationToken ct)
     {
-        Emails.Add(new SentEmail(to, subject, body));
+        if (RefusesEmail(to)) throw new InvalidOperationException("Mailbox unavailable.");
+        lock (Emails) Emails.Add(new SentEmail(to, subject, body));
         return Task.CompletedTask;
     }
 
     (string Token, DateTime ExpiresAt) ITokenService.CreateAccessToken(User user, long organizationId) => ($"access:{user.Id}:{organizationId}", Clock.Now.UtcDateTime.AddMinutes(15));
     string IPasswordHasher.HashPassword(string password) => "hashed:" + password;
     bool IPasswordHasher.VerifyPassword(string hashedPassword, string providedPassword) => hashedPassword == "hashed:" + providedPassword;
+
+    string ISecretProtector.Protect(string plainText, string purpose) => $"protected:{purpose}:{plainText}";
+    string ISecretProtector.Unprotect(string protectedText, string purpose) => protectedText[$"protected:{purpose}:".Length..];
 
     /// <summary>The right shape for the renderer; the content is not a real code.</summary>
     bool[,] IQrMatrixEncoder.Encode(string text, bool highCorrection)

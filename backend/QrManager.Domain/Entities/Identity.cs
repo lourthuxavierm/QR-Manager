@@ -20,6 +20,8 @@ public sealed class User : MasterEntity
     public int FailedLoginCount { get; private set; }
     public DateTime? LockedUntil { get; private set; }
     public DateTime? LastLoginAt { get; private set; }
+    /// <summary>Two-step verification is on: every sign-in needs a code as well.</summary>
+    public bool MfaEnabled { get; private set; }
 
     /// <summary>Creates an account whose email address was just confirmed (sign-up link or invitation link).</summary>
     public static User CreateVerified(string email, string displayName, string passwordHash) => new()
@@ -28,6 +30,15 @@ public sealed class User : MasterEntity
         NormalizedEmail = Guard.NormalizeEmail(email),
         DisplayName = Guard.Required(displayName, 200, "Name"),
         PasswordHash = Guard.Required(passwordHash, 1000, "Password"),
+        EmailVerified = true,
+    };
+
+    /// <summary>An account made with an outside provider that verified the email. It has no password until the person sets one.</summary>
+    public static User CreateWithoutPassword(string email, string displayName) => new()
+    {
+        Email = Guard.Email(email),
+        NormalizedEmail = Guard.NormalizeEmail(email),
+        DisplayName = Guard.Required(displayName, 200, "Name"),
         EmailVerified = true,
     };
 
@@ -51,9 +62,15 @@ public sealed class User : MasterEntity
     public void SetPassword(string passwordHash)
     {
         PasswordHash = Guard.Required(passwordHash, 1000, "Password");
+        // Otherwise someone in the mailbox could reset the password again and again to get more guesses at the code.
+        if (MfaEnabled) return;
         FailedLoginCount = 0;
         LockedUntil = null;
     }
+
+    public void TurnOnTwoStep() => MfaEnabled = true;
+
+    public void TurnOffTwoStep() => MfaEnabled = false;
 
     public void Rename(string displayName) => DisplayName = Guard.Required(displayName, 200, "Name");
 

@@ -7,11 +7,13 @@ import { PageHeader } from '../../../shared/components/PageHeader/PageHeader';
 import { ErrorNotice } from '../../../shared/components/PlanNotice/PlanNotice';
 import { QueryBoundary } from '../../../shared/components/QueryBoundary/QueryBoundary';
 import { useSave } from '../../../shared/hooks/useSave';
+import { TwoStepRequirement } from '../components/TwoStepRequirement';
 import { organizationApi, useOrganization } from '../api';
 import type { Organization } from '../api';
+import { ReminderEmails } from '../components/ReminderEmails';
 
 export function OrganizationPage() {
-  return <><PageHeader title="Organization profile" /><QueryBoundary query={useOrganization()}>{(o) => <ProfileForm key={o.id} organization={o} />}</QueryBoundary></>;
+  return <><PageHeader title="Organization profile" /><QueryBoundary query={useOrganization()}>{(o) => <><ProfileForm key={o.id} organization={o} /><TwoStepRequirement organization={o} /></>}</QueryBoundary><ReminderEmails /></>;
 }
 
 function ProfileForm({ organization }: { organization: Organization }) {

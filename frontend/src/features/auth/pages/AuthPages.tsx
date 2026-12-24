@@ -6,27 +6,26 @@ import NextLink from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '../../../core/api';
-import type { SessionResponse } from '../../../core/api';
-import { startSession } from '../../../core/auth/session';
+import type { SignInResponse } from '../../../core/api';
 import { LoadingSpinner } from '../../../shared/components/LoadingSpinner/LoadingSpinner';
 import { AuthForm, AuthMessage } from '../AuthForm';
+import { GoogleButton } from '../GoogleButton';
+import { TwoStepForm } from '../TwoStepForm';
+import { useSignIn } from '../useSignIn';
 import { safePath, useLinkToken } from '../useLinkToken';
 
 const PASSWORD_HINT = 'At least 10 characters';
 const link = (href: string, text: string) => <Link component={NextLink} href={href}>{text}</Link>;
 
-function useSignIn(send: () => Promise<SessionResponse>, next = '/') {
-  const router = useRouter();
-  return useMutation({ mutationFn: send, onSuccess: (session) => { startSession(session); router.replace(next); } });
-}
-
 export function LoginPage() {
   const query = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const signIn = useSignIn(() => api.post<SessionResponse>('/auth/login', { email, password }), safePath(query.get('next')));
+  const next = safePath(query.get('next'));
+  const signIn = useSignIn(() => api.post<SignInResponse>('/auth/login', { email, password }), next);
+  if (signIn.challenge) return <TwoStepForm challenge={signIn.challenge} onSession={signIn.finish} onRestart={signIn.restart} />;
   return (
-    <AuthForm title="Sign in" submitLabel="Sign in" busy={signIn.isPending} error={signIn.error} onSubmit={() => signIn.mutate()} footer={<>New here? {link('/signup', 'Create an account')}</>}>
+    <AuthForm title="Sign in" submitLabel="Sign in" busy={signIn.isPending} error={signIn.error} onSubmit={() => signIn.mutate()} footer={<><GoogleButton label="Sign in with Google" next={next} />New here? {link('/signup', 'Create an account')}</>}>
       {query.has('changed') ? <Alert severity="success">Your password was changed. Sign in with the new one.</Alert> : null}
       <TextField type="email" label="Email" required autoFocus autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
       <TextField type="password" label="Password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -41,7 +40,7 @@ export function SignupPage() {
   const field = (key: keyof typeof form) => ({ value: form[key], required: true, onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }) });
   if (send.isSuccess) return <AuthMessage title="Check your email">We sent a link to {form.email}. Open it within 24 hours to choose a password. If it isn’t there, look in your spam folder.</AuthMessage>;
   return (
-    <AuthForm title="Create an account" description="Static QR codes are free, with no expiry." submitLabel="Continue" busy={send.isPending} error={send.error} onSubmit={() => send.mutate()} footer={<>Have an account? {link('/login', 'Sign in')}</>}>
+    <AuthForm title="Create an account" description="Static QR codes are free, with no expiry." submitLabel="Continue" busy={send.isPending} error={send.error} onSubmit={() => send.mutate()} footer={<><GoogleButton label="Sign up with Google" />Have an account? {link('/login', 'Sign in')}</>}>
       <TextField label="Your name" autoFocus autoComplete="name" {...field('name')} />
       <TextField label="Business name" autoComplete="organization" {...field('organizationName')} />
       <TextField type="email" label="Email" autoComplete="email" {...field('email')} />
@@ -52,7 +51,7 @@ export function SignupPage() {
 export function ConfirmSignupPage() {
   const token = useLinkToken();
   const [password, setPassword] = useState('');
-  const confirm = useSignIn(() => api.post<SessionResponse>('/auth/signup/confirm', { token, password }));
+  const confirm = useSignIn(() => api.post<SignInResponse>('/auth/signup/confirm', { token, password }));
   if (token === undefined) return <LoadingSpinner />;
   if (!token) return <AuthMessage title="This link is incomplete">Open the link from the email again, or {link('/signup', 'sign up again')}.</AuthMessage>;
   return (
@@ -87,19 +86,22 @@ export function ResetPasswordPage() {
   );
 }
 
-interface InvitationPreview { organizationName: string; email: string; hasAccount: boolean }
+interface InvitationPreview { organizationName: string; email: string; hasAccount: boolean; hasPassword: boolean }
 
 export function AcceptInvitePage() {
   const token = useLinkToken();
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const invitation = useQuery({ queryKey: ['invitation', token], queryFn: () => api.post<InvitationPreview>('/auth/invitations/preview', { token: token! }), enabled: !!token });
-  const accept = useSignIn(() => api.post<SessionResponse>('/auth/invitations/accept', { token, name, password }));
+  const accept = useSignIn(() => api.post<SignInResponse>('/auth/invitations/accept', { token, name, password }));
+  if (accept.challenge) return <TwoStepForm challenge={accept.challenge} onSession={accept.finish} onRestart={null} />;
   if (token === null || invitation.error) return <AuthMessage title="This invitation doesn’t work">It may have expired or been used. Ask the person who invited you for a new one.</AuthMessage>;
   if (!invitation.data) return <LoadingSpinner />;
-  const { organizationName, email, hasAccount } = invitation.data;
+  const { organizationName, email, hasAccount, hasPassword } = invitation.data;
+  const google = <GoogleButton label="Continue with Google" invitationToken={token} />;
+  if (hasAccount && !hasPassword) return <AuthMessage title={`Join ${organizationName}`}>Your account {email} has no password. Continue with Google, or {link('/forgot-password', 'set a password')} and open the invitation again.{google}</AuthMessage>;
   return (
-    <AuthForm title={`Join ${organizationName}`} description={email} submitLabel="Join" busy={accept.isPending} error={accept.error} onSubmit={() => accept.mutate()}>
+    <AuthForm title={`Join ${organizationName}`} description={email} submitLabel="Join" busy={accept.isPending} error={accept.error} onSubmit={() => accept.mutate()} footer={google}>
       {hasAccount ? null : <TextField label="Your name" required autoFocus autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}
       <TextField type="password" label="Password" required autoFocus={hasAccount} autoComplete={hasAccount ? 'current-password' : 'new-password'} helperText={hasAccount ? 'Use the password of your existing account' : PASSWORD_HINT} value={password} onChange={(e) => setPassword(e.target.value)} />
     </AuthForm>

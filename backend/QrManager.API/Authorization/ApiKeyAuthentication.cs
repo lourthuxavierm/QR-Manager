@@ -17,7 +17,9 @@ public sealed class ApiKeyAuthentication(IOptionsMonitor<AuthenticationSchemeOpt
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (Request.Headers[Header].FirstOrDefault() is not { Length: > 0 } secret) return AuthenticateResult.NoResult();
-        if (await keys.AuthenticateAsync(secret, Context.RequestAborted) is not { } key) return AuthenticateResult.Fail("The API key is not valid.");
+        var key = await keys.IdentifyAsync(secret, Context.RequestAborted);
+        if (key is not null) ApiUsageLogging.Attach(Context, key);
+        if (key is not { Accepted: true }) return AuthenticateResult.Fail("The API key is not valid.");
         var identity = new ClaimsIdentity([new Claim(CurrentUserService.ApiKeyClaim, key.KeyId.ToString()), new Claim("org_id", key.OrganizationId.ToString())], SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }

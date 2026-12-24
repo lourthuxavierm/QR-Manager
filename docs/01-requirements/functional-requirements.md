@@ -14,7 +14,7 @@
 | FR-010 | Users can generate QR codes from validated CSV uploads. | P2 | Built |
 | FR-011 | Users can group QR codes into campaigns. | P2 | Built |
 | FR-012 | Organization and branch permissions are enforced. | P0 | Built |
-| FR-013 | Plans and usage entitlements are enforced. | P3 | Built; no payment gateway |
+| FR-013 | Plans and usage entitlements are enforced. | P3 | Built; Razorpay not tried with a real account |
 | FR-014 | Dynamic codes support activate, pause and archive lifecycle states. | P1 | Built |
 | FR-015 | Important administrative and destination changes are audited. | P1 | Built |
 
