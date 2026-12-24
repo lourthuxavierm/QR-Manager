@@ -1,6 +1,7 @@
 using QrManager.Application.Common.Exceptions;
 using QrManager.Application.Common.Extensions;
 using QrManager.Application.Common.Interfaces;
+using QrManager.Application.Services.CodeRules;
 using QrManager.Application.Services.Security;
 using QrManager.Domain.Entities;
 using QrManager.Domain.Enums;
@@ -8,7 +9,8 @@ using QrManager.Domain.Enums;
 namespace QrManager.Application.Services.Platform;
 
 public sealed record ReportAbuseRequest(string ShortCode, string Reason, string? Details = null, string? Email = null);
-public sealed record AbuseReportDto(long Id, long? QrCodeId, string? QrName, string? OrganizationName, string? Url, string Reason, string? Details, string? ReporterEmail, AbuseReviewStatus Status, DateTime CreatedAt);
+/// <param name="OtherUrls">Links of the code's rules now. A harmful link can hide behind a rule or a password.</param>
+public sealed record AbuseReportDto(long Id, long? QrCodeId, string? QrName, string? OrganizationName, string? Url, string Reason, string? Details, string? ReporterEmail, AbuseReviewStatus Status, DateTime CreatedAt, bool HasPassword, IReadOnlyList<string> OtherUrls);
 public sealed record BlockedDomainDto(long Id, string Domain, string? Reason, bool IsActive, DateTime CreatedAt);
 
 public interface IPlatformService
@@ -24,7 +26,7 @@ public interface IPlatformService
 
 /// <summary>Safety work of the platform team, across organizations. Every action is written to the affected organization's audit log.</summary>
 public sealed class PlatformService(IRepository<AbuseReport> reports, IRepository<QrCode> codes, IRepository<QrDestination> destinations, IRepository<Organization> organizations,
-    IRepository<BlockedDomain> domains, IUnitOfWork unitOfWork, ITenantScope tenantScope, ICurrentUserService currentUser, IAuditLogService audit, TimeProvider clock) : IPlatformService
+    IRepository<BlockedDomain> domains, ICodeRuleResolver rules, IUnitOfWork unitOfWork, ITenantScope tenantScope, ICurrentUserService currentUser, IAuditLogService audit, TimeProvider clock) : IPlatformService
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -49,10 +51,12 @@ public sealed class PlatformService(IRepository<AbuseReport> reports, IRepositor
         var byId = (await codes.Query().Where(c => ids.Contains(c.Id)).ToListSafeAsync(ct)).ToDictionary(c => c.Id);
         var orgIds = byId.Values.Select(c => c.OrganizationId).Distinct().ToList();
         var names = (await organizations.Query().Where(o => orgIds.Contains(o.Id)).ToListSafeAsync(ct)).ToDictionary(o => o.Id, o => o.Name);
+        var otherLinks = await rules.OtherLinksAsync(ids, ct);
         return [.. page.Select(r =>
         {
             var code = r.QrCodeId is { } id ? byId.GetValueOrDefault(id) : null;
-            return new AbuseReportDto(r.Id, r.QrCodeId, code?.QrName, code is null ? null : names.GetValueOrDefault(code.OrganizationId), r.ReportedUrl, r.ReportReason, r.ReportDetails, r.ReporterEmail, r.ReviewStatus, r.CreatedAt);
+            return new AbuseReportDto(r.Id, r.QrCodeId, code?.QrName, code is null ? null : names.GetValueOrDefault(code.OrganizationId), r.ReportedUrl, r.ReportReason, r.ReportDetails, r.ReporterEmail, r.ReviewStatus, r.CreatedAt,
+                code?.HasPassword == true, r.QrCodeId is { } key ? [.. otherLinks[key]] : []);
         })];
     }
 

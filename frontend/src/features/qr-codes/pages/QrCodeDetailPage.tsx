@@ -23,6 +23,7 @@ import { DesignEditor } from '../components/DesignEditor';
 import { QrImage, useQrSvg } from '../components/QrPreview';
 import { CONTENT_TYPES } from '../contentFields';
 import { designProblem, svgToPng } from '../qrRenderer';
+import { RulesTab } from '../rules/RulesTab';
 import type { QrCodeDetail, QrStatus } from '../types';
 
 const REFRESH = ['qr-codes', 'dashboard', 'billing'];
@@ -61,12 +62,14 @@ function Detail({ code }: { code: QrCodeDetail }) {
       <Tabs value={tab} onChange={(_, v: string) => setTab(v)} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}>
         <Tab value="overview" label="Overview" />
         {canUpdate ? <Tab value="design" label="Design" /> : null}
+        {code.mode === 'dynamic' ? <Tab value="rules" label="Rules" /> : null}
         {code.mode === 'dynamic' ? <Tab value="history" label="Destination history" /> : null}
         {canAnalyse ? <Tab value="analytics" label="Analytics" /> : null}
       </Tabs>
 
       {tab === 'overview' ? <Overview code={code} canChange={canUpdate && !locked} /> : null}
       {tab === 'design' ? <DesignTab code={code} /> : null}
+      {tab === 'rules' ? <RulesTab code={code} canChange={canUpdate && !locked} /> : null}
       {tab === 'history' ? <HistoryTab id={code.id} /> : null}
       {tab === 'analytics' ? <AnalyticsReport qrCodeId={code.id} /> : null}
 

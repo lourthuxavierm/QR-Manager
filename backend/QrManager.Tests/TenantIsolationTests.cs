@@ -4,6 +4,7 @@ using QrManager.Application.Services.Analytics;
 using QrManager.Application.Services.Auth;
 using QrManager.Application.Services.Billing;
 using QrManager.Application.Services.Campaigns;
+using QrManager.Application.Services.CodeRules;
 using QrManager.Application.Services.Organizations;
 using QrManager.Application.Services.QrCodes;
 using QrManager.Domain.Entities;
@@ -45,6 +46,11 @@ public sealed class TenantIsolationTests
         await NotFound<IQrCodeService>(q => q.ChangeStatusAsync(Org, code.Id, QrLifecycleStatus.Paused));
         await NotFound<IQrCodeService>(q => q.ListDestinationsAsync(Org, code.Id));
         await NotFound<IQrCodeService>(q => q.ExportAsync(Org, code.Id, "svg", 500));
+        await NotFound<ICodeRuleService>(r => r.GetAsync(Org, code.Id));
+        await NotFound<ICodeRuleService>(r => r.SaveScheduleAsync(Org, code.Id, new(false)));
+        await NotFound<ICodeRuleService>(r => r.SavePasswordAsync(Org, code.Id, new(true, "a-new-password")));
+        await NotFound<ICodeRuleService>(r => r.SaveRulesAsync(Org, code.Id, new([])));
+        await NotFound<ICodeRuleService>(r => r.TestAsync(Org, code.Id, new()));
         await NotFound<ICampaignService>(c => c.GetAsync(Org, campaign.Id));
         await NotFound<ICampaignService>(c => c.SaveAsync(Org, campaign.Id, new("X")));
         await NotFound<ICampaignService>(c => c.AddCodesAsync(Org, campaign.Id, [code.Id]));
@@ -81,6 +87,9 @@ public sealed class TenantIsolationTests
         await _app.Call<IQrCodeService, QrCodeDetail>(q => q.UpdateAsync(Org, inNorth.Id, new("North 2", north.Id)));
         await NotFound<IQrCodeService>(q => q.GetAsync(Org, inSouth.Id));
         await NotFound<IQrCodeService>(q => q.ChangeDestinationAsync(Org, headOffice.Id, new("https://example.com/x")));
+        await _app.Call<ICodeRuleService, CodeRulesDto>(r => r.SavePasswordAsync(Org, inNorth.Id, new(true, "north-password")));
+        await NotFound<ICodeRuleService>(r => r.SavePasswordAsync(Org, inSouth.Id, new(true, "north-password")));
+        await NotFound<ICodeRuleService>(r => r.GetAsync(Org, headOffice.Id));
         await NotFound<IQrCodeService>(q => q.ChangeStatusAsync(Org, inNorth.Id, QrLifecycleStatus.Archived)); // no qr.archive
         await Assert.ThrowsAsync<ForbiddenException>(() => Create(south.Id));
         await Assert.ThrowsAsync<ForbiddenException>(() => Create(null));

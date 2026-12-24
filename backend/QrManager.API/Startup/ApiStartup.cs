@@ -19,6 +19,7 @@ public static class RateLimits
     public const string Session = "session";
     public const string PublicForm = "public-form";
     public const string Redirect = "redirect";
+    public const string CodePassword = "code-password";
 }
 
 public static class ApiStartup
@@ -116,5 +117,7 @@ public static class ApiStartup
         options.AddPolicy(RateLimits.PublicForm, c => PerMinute(Ip(c), 5));
         // High, because a mobile network can put thousands of phones behind one address.
         options.AddPolicy(RateLimits.Redirect, c => PerMinute(Ip(c), 1200));
+        // Checking a password is slow on purpose. This limits the work; CodePasswordGuard limits the guesses.
+        options.AddPolicy(RateLimits.CodePassword, c => PerMinute(Ip(c), 120));
     });
 }

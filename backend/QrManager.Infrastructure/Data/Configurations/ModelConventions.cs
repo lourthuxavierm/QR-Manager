@@ -12,7 +12,7 @@ namespace QrManager.Infrastructure.Data.Configurations;
 /// </summary>
 public static class ModelConventions
 {
-    private static readonly HashSet<string> JsonProperties = ["EncodedPayload", "DesignConfig", "OldValues", "NewValues", "InputData"];
+    private static readonly HashSet<string> JsonProperties = ["EncodedPayload", "DesignConfig", "OldValues", "NewValues", "InputData", "ConditionValue"];
 
     public static void Apply(ModelBuilder modelBuilder, QrManagerDbContext context)
     {
