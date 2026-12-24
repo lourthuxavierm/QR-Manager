@@ -47,7 +47,7 @@ public sealed class DomainTests
     }
 
     private async Task<RedirectOutcome> Scan(QrCodeDetail code, long? domainOwner) => (await _app.Call<IRedirectService, RedirectResult>(r =>
-        r.ResolveAsync(code.ShortUrl!.Split('/')[^1], new ScanRequest("Mozilla/5.0", null, null, false, domainOwner)))).Outcome;
+        r.ResolveAsync(code.ShortUrl!.Split('/')[^1], new ScanRequest("Mozilla/5.0", null, null, false, DomainOrganizationId: domainOwner)))).Outcome;
 
     [Theory]
     [InlineData("QR.TheirShop.com", "qr.theirshop.com")]

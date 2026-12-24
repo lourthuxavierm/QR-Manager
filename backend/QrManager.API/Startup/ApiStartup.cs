@@ -22,6 +22,7 @@ public static class RateLimits
     public const string PaymentWebhook = "payment-webhook";
     public const string DnsCheck = "dns-check";
     public const string Internal = "internal";
+    public const string CodePassword = "code-password";
 }
 
 public static class ApiStartup
@@ -134,5 +135,7 @@ public static class ApiStartup
         options.AddPolicy(RateLimits.DnsCheck, c => PerMinute($"dns:{c.User.FindFirst("org_id")?.Value ?? Ip(c)}", 10));
         // One proxy asks for every new connection, and the answer comes from memory.
         options.AddPolicy(RateLimits.Internal, c => PerMinute($"internal:{Ip(c)}", 3000));
+        // Checking a password is slow on purpose. This limits the work; CodePasswordGuard limits the guesses.
+        options.AddPolicy(RateLimits.CodePassword, c => PerMinute(Ip(c), 120));
     });
 }

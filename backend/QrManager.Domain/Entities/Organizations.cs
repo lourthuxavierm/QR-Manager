@@ -34,9 +34,10 @@ public sealed class Organization : MasterEntity
     /// <summary>The calendar day of an instant in this organization's time zone (scan reports are daily).</summary>
     public DateOnly LocalDate(DateTime utc) => LocalDate(Timezone, utc);
 
-    public static DateOnly LocalDate(string timezone, DateTime utc) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc),
-            TimeZoneInfo.TryFindSystemTimeZoneById(timezone, out var zone) ? zone : TimeZoneInfo.Utc));
+    public static DateOnly LocalDate(string timezone, DateTime utc) => DateOnly.FromDateTime(LocalTime(timezone, utc));
+
+    public static DateTime LocalTime(string timezone, DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.TryFindSystemTimeZoneById(timezone, out var zone) ? zone : TimeZoneInfo.Utc);
 
     private static string Slugify(string name)
     {

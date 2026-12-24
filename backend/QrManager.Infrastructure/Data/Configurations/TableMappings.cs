@@ -30,6 +30,11 @@ public static class TableMappings
         modelBuilder.Entity<QrTag>().ToTable("qr_tags");
         modelBuilder.Entity<QrCodeTag>().ToTable("qr_code_tag_mappings").HasKey(x => new { x.OrganizationId, x.QrCodeId, x.TagId });
         modelBuilder.Entity<QrTemplate>().ToTable("qr_templates");
+        modelBuilder.Entity<QrSchedule>().ToTable("qr_schedules");
+        modelBuilder.Entity<QrPasswordSetting>().ToTable("qr_password_settings");
+        modelBuilder.Entity<QrRule>().ToTable("qr_rules");
+        modelBuilder.Entity<QrRuleCondition>().ToTable("qr_rule_conditions");
+        modelBuilder.Entity<QrRuleDestination>().ToTable("qr_rule_destinations");
 
         modelBuilder.Entity<Campaign>().ToTable("campaigns");
         modelBuilder.Entity<CampaignQrCode>().ToTable("campaign_qr_codes").HasKey(x => new { x.OrganizationId, x.CampaignId, x.QrCodeId });

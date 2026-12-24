@@ -23,6 +23,10 @@ public sealed class QrCode : AuditableEntity, ITenantOwned, IBranchScoped
     /// <summary>JSON: the entered fields and, for a static code, the exact text in the symbol.</summary>
     public string? EncodedPayload { get; private set; }
     public DateTime? ArchivedAt { get; private set; }
+    /// <summary>Set with the rows they describe, so a redirect knows without a query which rules to read.</summary>
+    public bool HasSchedule { get; private set; }
+    public bool HasPassword { get; private set; }
+    public bool HasVisitorRules { get; private set; }
 
     public static QrCode CreateStatic(long organizationId, long? branchId, string name, QrType type, string payloadJson) => new()
     {
@@ -77,6 +81,12 @@ public sealed class QrCode : AuditableEntity, ITenantOwned, IBranchScoped
 
     /// <summary>Platform safety review only.</summary>
     public void Block() => LifecycleStatus = QrLifecycleStatus.Blocked;
+
+    public void MarkRules(bool? schedule = null, bool? password = null, bool? visitorRules = null)
+    {
+        EnsureDestinationEditable();
+        (HasSchedule, HasPassword, HasVisitorRules) = (schedule ?? HasSchedule, password ?? HasPassword, visitorRules ?? HasVisitorRules);
+    }
 
     public void EnsureDestinationEditable()
     {

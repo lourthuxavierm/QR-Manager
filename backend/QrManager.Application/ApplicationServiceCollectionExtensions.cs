@@ -7,6 +7,7 @@ using QrManager.Application.Services.Billing;
 using QrManager.Application.Services.Branding;
 using QrManager.Application.Services.Campaigns;
 using QrManager.Application.Services.Notifications;
+using QrManager.Application.Services.CodeRules;
 using QrManager.Application.Services.Organizations;
 using QrManager.Application.Services.Platform;
 using QrManager.Application.Services.QrCodes;
@@ -32,6 +33,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IQrCodeService, QrCodeService>();
         services.AddScoped<ITemplateService, TemplateService>();
         services.AddScoped<IRedirectService, RedirectService>();
+        services.AddScoped<ICodeRuleResolver, CodeRuleResolver>();
+        services.AddScoped<ICodeRuleService, CodeRuleService>();
+        services.AddSingleton<CodePasswordGuard>();
         services.AddScoped<ICampaignService, CampaignService>();
         services.AddScoped<IBulkService, BulkService>();
         services.AddScoped<IAnalyticsService, AnalyticsService>();

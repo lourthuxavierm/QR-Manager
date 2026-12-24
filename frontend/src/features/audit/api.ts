@@ -25,6 +25,7 @@ export interface SecurityEvent { id: number; event: string; severity: 'info' | '
 
 const LABELS: Record<string, string> = {
   'qr.created': 'QR code created', 'qr.updated': 'QR code details changed', 'qr.design_changed': 'QR design changed', 'qr.destination_changed': 'Destination changed',
+  'qr.rules_changed': 'Visitor rules changed', 'qr.schedule_changed': 'QR code schedule changed', 'qr.password_changed': 'QR code password changed',
   'qr.status_changed': 'QR status changed', 'qr.blocked_by_platform': 'QR code blocked after a safety review', 'bulk.completed': 'Bulk generation finished',
   'campaign.codes_added': 'QR codes added to a campaign', 'campaign.code_removed': 'QR code removed from a campaign', 'member.roles_changed': 'Member’s roles changed',
   'member.status_changed': 'Member’s status changed',
