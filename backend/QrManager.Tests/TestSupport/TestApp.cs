@@ -51,12 +51,14 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
         services.AddSingleton<IQrMatrixEncoder>(this);
         services.AddSingleton<IScanQueue>(this);
         services.AddSingleton<ISecretProtector>(this);
+        services.AddSingleton<IPaymentGateway>(Gateway);
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 
     public InMemoryDatabase Database { get; } = new();
     public FakeCurrentUser Caller { get; } = new();
     public FakeClock Clock { get; } = new();
+    public FakePaymentGateway Gateway { get; } = new();
     public List<SentEmail> Emails { get; } = [];
     public List<QueuedScan> Scans { get; } = [];
 

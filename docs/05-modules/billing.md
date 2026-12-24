@@ -16,4 +16,27 @@ Illustrative prices in the case study are hypotheses, not validated market price
 ## Lifecycle policy
 Static QR codes should remain independent of a paid subscription. Dynamic-code cancellation or failed-payment behavior must include advance notice, a defined grace period and a transparent fallback/paused state. Do not silently disable a printed QR code.
 
-**Status:** Built with manual payment confirmation. No gateway or reminder emails.
+## Paying an invoice
+
+| Way | When | Who confirms |
+|---|---|---|
+| By hand | Always, and the default | Platform > Payments, after the money arrived |
+| Online with Razorpay | Only when all three `Razorpay__` settings are set | Razorpay's webhook, or the server's own check |
+
+- "Pay now" on an unpaid invoice opens the Razorpay window for the amount of the invoice.
+- A failed or closed payment can be tried again on the same order.
+- Money that can't be used is flagged under Platform > Payments: the invoice was already paid or cancelled, or the amount is different.
+  Refund it in the Razorpay dashboard. The full refund closes the review.
+- A refund is shown on the invoice. It does not end the plan.
+
+See [ADR-0007](../10-decisions/ADR-0007-online-payments.md).
+
+## Turning on Razorpay
+
+1. In the Razorpay dashboard, set payment capture to automatic and keep the gateway fee with the business.
+2. Add the webhook `https://<web app or API host>/api/v1/public/payment-webhooks/razorpay` with a new random secret and the events
+   `payment.captured`, `order.paid`, `payment.failed` and `refund.processed`. Set an alert email: Razorpay turns off a webhook that fails for 24 hours.
+3. Set `Razorpay__KeyId`, `Razorpay__KeySecret` and `Razorpay__WebhookSecret` on the API and restart it. Use test keys first.
+4. In staging, pay one invoice with a test UPI ID and one with a test card. Close the browser before the end once, and refund one payment.
+
+**Status:** Built with confirmation by hand and online payment. Not yet tried with a real Razorpay account. No automatic refunds or reminder emails.

@@ -32,6 +32,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IBulkService, BulkService>();
         services.AddScoped<IAnalyticsService, AnalyticsService>();
         services.AddScoped<IBillingService, BillingService>();
+        services.AddScoped<IPlanActivator, PlanActivator>();
+        services.AddScoped<IOnlinePaymentService, OnlinePaymentService>();
+        services.AddScoped<IDailyTask, OnlinePaymentTask>();
         services.AddScoped<IApiKeyService, ApiKeyService>();
         services.AddScoped<IPlatformService, PlatformService>();
         return services;

@@ -19,7 +19,8 @@ const LABELS: Record<string, string> = {
   'qr.status_changed': 'QR status changed', 'qr.blocked_by_platform': 'QR code blocked after a safety review', 'bulk.completed': 'Bulk generation finished',
   'campaign.codes_added': 'QR codes added to a campaign', 'campaign.code_removed': 'QR code removed from a campaign', 'member.roles_changed': 'Member’s roles changed',
   'member.status_changed': 'Member’s status changed', 'member.invitation_revoked': 'Invitation cancelled', 'api_key.created': 'API key created', 'api_key.revoked': 'API key revoked',
-  'billing.invoice_issued': 'Invoice issued', 'billing.invoice_voided': 'Invoice cancelled', 'billing.payment_confirmed': 'Payment confirmed', 'billing.subscription_cancelled': 'Subscription cancelled',
+  'billing.invoice_issued': 'Invoice issued', 'billing.invoice_voided': 'Invoice cancelled', 'billing.payment_confirmed': 'Payment confirmed',
+  'billing.payment_started': 'Online payment opened', 'billing.payment_failed': 'Online payment failed', 'billing.payment_needs_review': 'Payment needs a review', 'billing.payment_review_closed': 'Payment review closed', 'billing.payment_refunded': 'Payment refunded', 'billing.subscription_cancelled': 'Subscription cancelled',
 };
 
 export const describeAction = (action: string) => LABELS[action] ?? humanize(action);
