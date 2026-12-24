@@ -35,6 +35,7 @@ public static class ApiStartup
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddSingleton<RefreshTokenCookie>();
+        services.AddSingleton<ExternalSignInCookie>();
         services.AddQrManagerApplication();
         services.AddQrManagerInfrastructure(configuration);
 

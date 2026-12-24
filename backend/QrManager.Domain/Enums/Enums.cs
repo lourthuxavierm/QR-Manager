@@ -25,3 +25,5 @@ public enum JobStatus { Queued, Running, Completed, Failed, Cancelled }
 public enum BulkItemStatus { Pending, Success, Failed, Skipped }
 
 public enum AbuseReviewStatus { Open, UnderReview, Actioned, Rejected, Closed }
+
+public enum ExternalSignInPurpose { SignIn, Link }

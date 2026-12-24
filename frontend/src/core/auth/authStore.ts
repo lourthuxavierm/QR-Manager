@@ -19,6 +19,8 @@ export interface SessionUser {
   isPlatformAdmin: boolean;
   permissions: string[];
   organizations: OrganizationOption[];
+  /** The organization requires two-step verification and this person has not turned it on: nothing else works until they do. */
+  twoStepRequired?: boolean;
 }
 
 interface AuthState {

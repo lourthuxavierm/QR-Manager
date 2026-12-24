@@ -55,6 +55,7 @@ public sealed class TenantIsolationTests
         await NotFound<IBillingService>(b => b.VoidInvoiceAsync(Org, invoice.Id));
         await NotFound<IAnalyticsService>(a => a.GetSummaryAsync(Org, new(QrCodeId: code.Id)));
         await NotFound<IMemberService>(m => m.SetStatusAsync(Org, ravi, MembershipStatus.Suspended));
+        await NotFound<IMemberService>(m => m.ResetTwoStepAsync(Org, ravi));
         await NotFound<IMemberService>(m => m.InviteAsync(Org, new("new@example.com", role.Id)));
 
         // A foreign ID inside a request is refused too.
@@ -115,7 +116,7 @@ public sealed class TenantIsolationTests
         await _app.Call<IMemberService>(m => m.SetStatusAsync(Org, member.Id, MembershipStatus.Suspended));
         _app.ActAs(member);
         Assert.False((await _app.Call<Application.Services.Security.IAccessService, Application.Services.Security.AccessContext>(a => a.GetAsync())).Has("qr.view"));
-        await Assert.ThrowsAsync<SignInException>(() => _app.Call<IAuthService, AuthResult>(a => a.LoginAsync("ravi@example.com", TestApp.Password, null)));
+        await Assert.ThrowsAsync<SignInException>(() => _app.Call<IAuthService, SignInResult>(a => a.LoginAsync("ravi@example.com", TestApp.Password, null)));
     }
 
     [Fact]

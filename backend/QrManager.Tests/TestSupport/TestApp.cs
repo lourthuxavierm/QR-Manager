@@ -51,12 +51,14 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
         services.AddSingleton<IQrMatrixEncoder>(this);
         services.AddSingleton<IScanQueue>(this);
         services.AddSingleton<ISecretProtector>(this);
+        services.AddSingleton<IExternalIdentityProvider>(Google);
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 
     public InMemoryDatabase Database { get; } = new();
     public FakeCurrentUser Caller { get; } = new();
     public FakeClock Clock { get; } = new();
+    public FakeIdentityProvider Google { get; } = new();
     public List<SentEmail> Emails { get; } = [];
     public List<QueuedScan> Scans { get; } = [];
 
@@ -97,7 +99,7 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
         var role = await Call<Application.Services.Organizations.IMemberService, Application.Services.Organizations.RoleDto>(m =>
             m.SaveRoleAsync(organization, null, new($"Role {email}", null, [.. permissions])));
         await Call<Application.Services.Organizations.IMemberService>(m => m.InviteAsync(organization, new(email, role.Id, branchId)));
-        var user = (await Call<IAuthService, AuthResult>(a => a.AcceptInvitationAsync(Emails[^1].Token, "Ravi Das", Password, null))).User;
+        var user = (await Call<IAuthService, SignInResult>(a => a.AcceptInvitationAsync(Emails[^1].Token, "Ravi Das", Password, null))).RequireSession().User;
         ActAs(user);
         return user;
     }
