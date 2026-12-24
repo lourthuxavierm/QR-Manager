@@ -90,8 +90,8 @@ function Changes({ advanced, people, exportLimit }: { advanced: boolean; people:
           { id: 'action', label: 'Action', exportValue: (l) => l.action, render: (l) => describeAction(l.action) },
           { id: 'actor', label: 'By', exportValue: describeActor, render: describeActor },
           ...(advanced ? [{ id: 'ip', label: 'IP address', exportValue: (l: AuditLogEntry) => l.ipAddress, render: (l: AuditLogEntry) => l.ipAddress ?? '—' }] : []),
-          { id: 'before', label: 'Before', exportValue: (l) => l.oldValues, render: (l) => <Box sx={{ maxWidth: 280, overflowWrap: 'anywhere' }}>{describeValues(l.oldValues)}</Box> },
-          { id: 'after', label: 'After', exportValue: (l) => l.newValues, render: (l) => <Box sx={{ maxWidth: 320, overflowWrap: 'anywhere' }}>{describeValues(l.newValues)}</Box> },
+          { id: 'before', label: 'Before', exportValue: (l) => l.oldValues, render: (l) => <Box sx={{ minWidth: l.oldValues ? 160 : undefined, maxWidth: 280, overflowWrap: 'anywhere' }}>{describeValues(l.oldValues)}</Box> },
+          { id: 'after', label: 'After', exportValue: (l) => l.newValues, render: (l) => <Box sx={{ minWidth: l.newValues ? 200 : undefined, maxWidth: 320, overflowWrap: 'anywhere' }}>{describeValues(l.newValues)}</Box> },
           { id: 'actions', label: 'Details', align: 'right', render: (l) => <Button size="small" aria-label={`Details of ${describeAction(l.action)}, ${formatDateTime(l.occurredAt)}`} onClick={() => setOpen(l)}>View</Button> },
         ]}
       />

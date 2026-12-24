@@ -20,7 +20,7 @@ export function SecurityEvents() {
         totalCount={data?.totalCount} page={paging.page} pageSize={paging.pageSize} onPageChange={paging.handlePageChange} onPageSizeChange={paging.handlePageSizeChange}
         columns={[
           { id: 'time', label: 'Time', exportValue: (e) => e.occurredAt, render: (e) => <Box sx={{ whiteSpace: 'nowrap' }}>{formatDateTime(e.occurredAt)}</Box> },
-          { id: 'event', label: 'Event', render: describeSecurityEvent },
+          { id: 'event', label: 'Event', exportValue: describeSecurityEvent, render: (e) => <Box sx={{ minWidth: 140 }}>{describeSecurityEvent(e)}</Box> },
           { id: 'severity', label: 'Importance', exportValue: (e) => LEVELS[e.severity].label, render: (e) => <StatusChip {...LEVELS[e.severity]} /> },
           { id: 'who', label: 'Who', render: (e) => e.personName ?? (e.apiKeyName ? `API key ${e.apiKeyName}` : '—') },
           { id: 'ip', label: 'IP address', render: (e) => e.ipAddress ?? '—' },

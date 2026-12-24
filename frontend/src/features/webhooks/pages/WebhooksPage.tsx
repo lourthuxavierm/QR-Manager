@@ -45,7 +45,7 @@ export function WebhooksPage() {
         { id: 'events', label: 'Events', render: (w) => (w.events.length > 2 ? `${w.events.slice(0, 2).join(', ')} and ${w.events.length - 2} more` : w.events.join(', ')) },
         { id: 'state', label: 'Status', render: (w) => {
           const state = webhookState(w, included);
-          return <><StatusChip status={state.status} label={state.label} />{w.failingSince ? <Typography variant="caption" color="textSecondary" component="div">No success since {formatDateTime(w.failingSince)}</Typography> : null}</>;
+          return <><StatusChip status={state.status} label={state.label} />{w.failingSince ? <Typography variant="caption" color="textSecondary" component="div" noWrap>No success since {formatDateTime(w.failingSince)}</Typography> : null}</>;
         } },
         { id: 'actions', label: 'Actions', align: 'right', render: (w) => <RowActions row={w} actions={[
           { label: 'Deliveries', onClick: setViewing },
