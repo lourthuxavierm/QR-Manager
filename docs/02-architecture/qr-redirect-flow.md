@@ -1,6 +1,6 @@
 # Dynamic QR Redirect Flow
 
-A dynamic QR code encodes a short URL such as `https://qr.antonysoft.com/{code}`.
+A dynamic QR code encodes a short URL such as `https://qr.antonysoft.com/r/{code}`.
 
 ```mermaid
 sequenceDiagram
@@ -8,7 +8,7 @@ sequenceDiagram
   participant Redirect as Redirect Service
   participant Store as Destination Store
   participant Events as Scan Event Pipeline
-  Scanner->>Redirect: GET /{code}
+  Scanner->>Redirect: GET /r/{code}
   Redirect->>Store: Resolve identifier and status
   Store-->>Redirect: Current destination and status
   Redirect->>Redirect: Validate destination and policy

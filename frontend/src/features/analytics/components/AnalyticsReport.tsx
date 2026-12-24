@@ -1,7 +1,7 @@
 'use client';
 
 import DownloadIcon from '@mui/icons-material/DownloadOutlined';
-import { Box, Button, Link, MenuItem, Paper, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Link, MenuItem, Paper, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import NextLink from 'next/link';
 import { useState } from 'react';
 import { getErrorMessage } from '../../../core/api';
@@ -80,6 +80,7 @@ export function AnalyticsReport({ qrCodeId, campaignId }: { qrCodeId?: number; c
             </Box>
           </Box>
         </Paper>
+        {data.detailsFrom ? <Alert severity="info" sx={{ mb: 2 }}>Device, system, browser and country details are available from {formatDate(data.detailsFrom)}. Scan totals cover the whole period.</Alert> : null}
         <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
           <CategoryBars title="Devices" data={data.devices} />
           <CategoryBars title="Operating systems" data={data.operatingSystems} />

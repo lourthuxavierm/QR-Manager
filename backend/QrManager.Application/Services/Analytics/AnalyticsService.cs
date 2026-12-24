@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.Extensions.Options;
 using QrManager.Application.Common.Exceptions;
 using QrManager.Application.Common.Extensions;
 using QrManager.Application.Common.Interfaces;
@@ -18,10 +19,11 @@ public sealed record DailyScans(DateOnly Date, long Scans);
 public sealed record CategoryScans(string Name, long Scans);
 public sealed record TopCode(long Id, string Name, long Scans);
 
+/// <param name="DetailsFrom">Set when the period starts before the kept scan events: devices, systems, browsers and countries count only from this day.</param>
 /// <param name="Scans">Counted scans. Known bots and link previews are only in <paramref name="FilteredBots"/>.</param>
 public sealed record AnalyticsSummary(DateOnly From, DateOnly To, long Scans, long PreviousScans, long FilteredBots,
     IReadOnlyList<DailyScans> Daily, IReadOnlyList<CategoryScans> Devices, IReadOnlyList<CategoryScans> OperatingSystems, IReadOnlyList<CategoryScans> Browsers,
-    IReadOnlyList<CategoryScans> Countries, IReadOnlyList<TopCode> TopCodes);
+    IReadOnlyList<CategoryScans> Countries, IReadOnlyList<TopCode> TopCodes, DateOnly? DetailsFrom);
 
 public sealed record DashboardDto(int TotalCodes, int StaticCodes, int DynamicCodes, int ActiveDynamicCodes, int Campaigns, long ScansThisMonth, long? MonthlyScanLimit,
     long? DynamicLimit, string PlanName, bool AnalyticsIncluded, IReadOnlyList<DailyScans> Daily, IReadOnlyList<TopCode> TopCodes, IReadOnlyList<AuditLogDto> RecentActivity);
@@ -36,7 +38,7 @@ public interface IAnalyticsService
 /// <summary>Totals and trends come from the daily aggregates; categories come from the scan events.</summary>
 public sealed class AnalyticsService(IRepository<ScanDailyAggregate> daily, IRepository<ScanEvent> events, IRepository<QrCode> codes, IRepository<Campaign> campaigns,
     IRepository<CampaignQrCode> campaignCodes, IRepository<Organization> organizations, IEntitlementService entitlements, IAccessService access,
-    IAuditLogService audit, TimeProvider clock) : IAnalyticsService
+    IAuditLogService audit, IOptions<AppOptions> options, TimeProvider clock) : IAnalyticsService
 {
     public async Task<AnalyticsSummary> GetSummaryAsync(long organizationId, AnalyticsQuery query, CancellationToken ct = default)
     {
@@ -65,7 +67,14 @@ public sealed class AnalyticsService(IRepository<ScanDailyAggregate> daily, IRep
             [.. Enumerable.Range(0, days).Select(i => from.AddDays(i)).Select(d => new DailyScans(d, byDay.TryGetValue(d, out var v) ? v.Scans : 0))],
             await Categories(inPeriod.Select(e => e.DeviceType)), await Categories(inPeriod.Select(e => e.OperatingSystem)),
             await Categories(inPeriod.Select(e => e.BrowserName)), await Categories(inPeriod.Select(e => e.CountryCode)),
-            await TopAsync(organizationId, inScope.Where(d => d.ScanDate >= from && d.ScanDate <= to), 10, ct));
+            await TopAsync(organizationId, inScope.Where(d => d.ScanDate >= from && d.ScanDate <= to), 10, ct), DetailsFrom(from, Today(timezone)));
+    }
+
+    private DateOnly? DetailsFrom(DateOnly from, DateOnly today)
+    {
+        if (options.Value.ScanRetentionDays <= 0) return null;
+        var kept = today.AddDays(1 - options.Value.ScanRetentionDays);
+        return from < kept ? kept : null;
     }
 
     public async Task<FileResult> ExportAsync(long organizationId, AnalyticsQuery query, CancellationToken ct = default)

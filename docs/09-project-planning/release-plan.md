@@ -24,10 +24,10 @@ Require release approval, deployment/rollback plan, smoke tests, monitoring dash
 ## Open before a public launch
 
 - Backend CI green on GitHub: the first run compiles the EF Core code and applies the migration.
-- Short-link domain and HTTPS. The domain is printed in every dynamic code.
+- DNS and HTTPS for `qr.antonysoft.com`, routed to the API. The address is printed in every dynamic code.
 - Mail server for account emails.
 - Printed scan tests on real phones ([QR scan tests](../10-testing/qr-scan-tests.md)).
-- Privacy notice, terms for dynamic codes, scan retention period.
+- Privacy notice, terms for dynamic codes. Both must state the 366-day scan retention.
 - Backups with a tested restore, monitoring and alerts for redirects.
 - Validated prices, and a payment gateway or a person who confirms payments.
 - An independent security review.

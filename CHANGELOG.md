@@ -14,6 +14,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - CI for backend, frontend and secrets.
 
 ### Changed
+- Production short links use `https://qr.antonysoft.com/r`. Outside Development the API needs a public https short-link address to start.
+- Individual scans are deleted after 366 days; daily totals stay. Reports show from which day device and country details are available.
 - The database script moved to `backend/database/schema/0001_initial_schema.sql`. Statuses are `varchar` with checks
   instead of PostgreSQL enums; `qr_codes.campaign_id` is gone because `campaign_qr_codes` holds the link.
 

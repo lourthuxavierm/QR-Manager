@@ -6,7 +6,7 @@ Potential event fields include timestamp, QR identifier, user-agent category, de
 Define:
 - Privacy notice and lawful purpose.
 - Data minimization and access controls.
-- Retention periods and deletion processes.
+- Retention periods and deletion processes. Set: individual scans are deleted after 366 days; daily totals, which hold no device data, stay.
 - Handling of user requests and applicable Indian privacy obligations, with legal review.
 
 ## QR safety

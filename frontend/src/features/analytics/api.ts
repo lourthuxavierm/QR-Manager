@@ -17,6 +17,8 @@ export interface AnalyticsSummary {
   operatingSystems: CategoryScans[];
   browsers: CategoryScans[];
   countries: CategoryScans[];
+  /** Set when the period starts before the kept scan records: categories count only from this day. */
+  detailsFrom: string | null;
   topCodes: TopCode[];
 }
 

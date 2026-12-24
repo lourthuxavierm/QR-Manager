@@ -126,6 +126,10 @@ public sealed class BillingTests
         Assert.Equal((3, 1, 1), (report.Scans, report.PreviousScans, report.FilteredBots));
         Assert.Equal([0, 0, 0, 0, 1, 0, 2], report.Daily.Select(d => (int)d.Scans));
         Assert.Equal(new CategoryScans("Mobile", 3), Assert.Single(report.Devices));
+        Assert.Null(report.DetailsFrom);
+        // The longest report ending today still has its details; one day earlier does not.
+        Assert.Null((await _app.Call<IAnalyticsService, AnalyticsSummary>(a => a.GetSummaryAsync(Org, new(today.AddDays(-365), today)))).DetailsFrom);
+        Assert.Equal(today.AddDays(-365), (await _app.Call<IAnalyticsService, AnalyticsSummary>(a => a.GetSummaryAsync(Org, new(today.AddDays(-366), today.AddDays(-1))))).DetailsFrom);
         var csv = System.Text.Encoding.UTF8.GetString((await _app.Call<IAnalyticsService, Application.Common.Models.FileResult>(a => a.ExportAsync(Org, new()))).Content);
         Assert.Contains(",'=Menu,2,0", csv);
         await Assert.ThrowsAsync<AppException>(() => _app.Call<IAnalyticsService, AnalyticsSummary>(a => a.GetSummaryAsync(Org, new(today, today.AddDays(-1)))));
