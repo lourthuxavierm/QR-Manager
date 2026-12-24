@@ -35,7 +35,7 @@ Every plan email says that printed codes keep working. The Organization page swi
 - A failed or closed payment can be tried again on the same order.
 - Money that can't be used is flagged under Platform > Payments: the invoice was already paid or cancelled, or the amount is different.
   Refund it in the Razorpay dashboard. The full refund closes the review.
-- A refund is shown on the invoice. It does not end the plan.
+- A refund is shown on the invoice. A full refund takes back the time it paid for, so the plan ends when no other payment covers it.
 
 See [ADR-0007](../10-decisions/ADR-0007-online-payments.md).
 

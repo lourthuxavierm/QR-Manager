@@ -37,7 +37,7 @@ export function PaymentsPage() {
         { id: 'date', label: 'Requested', exportValue: (p) => p.createdAt, render: (p) => formatDate(p.createdAt) }, { id: 'actions', label: 'Actions', align: 'right', render: (p) => <RowActions row={p} actions={[{ label: 'Confirm payment', onClick: setConfirming }]} /> },
       ]} />
       <Typography variant="h5" component="h2" sx={{ mt: 4, mb: 0.5 }}>Received</Typography>
-      <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>Refund in the Razorpay dashboard. The refund then shows here on its own. A refund does not end the customer’s plan.</Typography>
+      <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>Refund in the Razorpay dashboard. The refund then shows here on its own. A full refund takes back the time it paid for, so the plan ends if no other payment covers it. A partial refund changes nothing. Printed codes keep working.</Typography>
       <DataTable rows={received.data ?? []} loading={received.isLoading} error={received.error} onRetry={() => void received.refetch()} getRowKey={(p) => p.paymentId} exportFileName="received-payments" emptyTitle="No payments yet" emptyDescription="Payments appear here when they arrive." columns={[
         { id: 'org', label: 'Organization', exportValue: (p) => p.organizationName, render: (p) => p.organizationName }, { id: 'invoice', label: 'Invoice', exportValue: (p) => p.invoiceNumber, render: (p) => p.invoiceNumber ?? '—' },
         { id: 'gateway', label: 'Paid with', exportValue: (p) => gatewayName(p.gateway), render: (p) => gatewayName(p.gateway) }, { id: 'reference', label: 'Reference', exportValue: (p) => p.reference, render: (p) => <Box sx={{ overflowWrap: 'anywhere' }}>{p.reference ?? '—'}</Box> },

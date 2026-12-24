@@ -36,6 +36,7 @@ public static class WebhookEvents
         ["member.status_changed"] = new("member.status_changed", "user_id", "status:status"),
         ["billing.invoice_issued"] = new("invoice.issued", "id", "invoiceNumber:number", "totalAmount:total"),
         ["billing.payment_confirmed"] = new("payment.confirmed", "invoice_id", "invoiceNumber:invoice_number"),
+        ["billing.plan_shortened_by_refund"] = new("subscription.shortened", "id", "accessUntil:access_until"),
         ["billing.subscription_cancelled"] = new("subscription.cancelled", "id", "accessUntil:access_until"),
     };
 
@@ -61,6 +62,7 @@ public static class WebhookEvents
         new("invoice.issued", "An invoice was issued"),
         new("payment.confirmed", "A payment was confirmed"),
         new("subscription.cancelled", "The subscription was cancelled"),
+        new("subscription.shortened", "A payment was refunded in full, so the plan ends earlier or has ended"),
         new(DailySummary, "Yesterday's scans, once a day"),
     ];
 

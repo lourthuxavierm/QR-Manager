@@ -48,6 +48,7 @@ const LABELS: Record<string, string> = {
   'billing.payment_needs_review': 'Payment needs a review',
   'billing.payment_review_closed': 'Payment review closed',
   'billing.payment_refunded': 'Payment refunded',
+  'billing.plan_shortened_by_refund': 'Plan shortened after a refund',
   'billing.subscription_cancelled': 'Subscription cancelled',
   'domain.added': 'Domain added',
   'domain.verified': 'Domain verified',

@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Options;
 using QrManager.Application.Common.Exceptions;
 using QrManager.Application.Common.Extensions;
 using QrManager.Application.Common.Interfaces;
+using QrManager.Application.Common.Models;
 using QrManager.Domain.Entities;
 using QrManager.Domain.Enums;
 
@@ -49,7 +51,7 @@ public interface IAccessService
 public sealed class AccessService(
     ICurrentUserService currentUser, IRepository<User> users, IRepository<Organization> organizations, IRepository<OrganizationMembership> memberships,
     IRepository<UserRole> userRoles, IRepository<Role> roles, IRepository<RolePermission> rolePermissions,
-    IRepository<Permission> permissions, IRepository<ApiKey> apiKeys, IRepository<ApiKeyScope> scopes, TimeProvider clock) : IAccessService
+    IRepository<Permission> permissions, IRepository<ApiKey> apiKeys, IRepository<ApiKeyScope> scopes, IOptions<AppOptions> options, TimeProvider clock) : IAccessService
 {
     private AccessContext? _current;
 
@@ -67,9 +69,9 @@ public sealed class AccessService(
         if (membership is null) return AccessContext.None;
         // Single values, not entities: services that lock a person's row must load it after they hold the lock.
         var requiresTwoStep = await organizations.Query().Where(o => o.Id == organizationId && o.RecordStatus == RecordStatus.Active).Select(o => (bool?)o.RequireTwoStep).FirstOrDefaultSafeAsync(ct);
-        var hasTwoStep = await users.Query().Where(u => u.Id == userId && u.RecordStatus == RecordStatus.Active).Select(u => (bool?)u.MfaEnabled).FirstOrDefaultSafeAsync(ct);
-        if (requiresTwoStep is null || hasTwoStep is null) return AccessContext.None;
-        if (requiresTwoStep.Value && !hasTwoStep.Value) return new AccessContext { OrganizationId = organizationId, UserId = userId, NeedsTwoStep = true };
+        var person = await users.Query().Where(u => u.Id == userId && u.RecordStatus == RecordStatus.Active).Select(u => new { u.MfaEnabled, u.IsPlatformAdmin }).FirstOrDefaultSafeAsync(ct);
+        if (requiresTwoStep is null || person is null) return AccessContext.None;
+        if (!person.MfaEnabled && (requiresTwoStep.Value || (person.IsPlatformAdmin && options.Value.RequireAdminTwoStep))) return new AccessContext { OrganizationId = organizationId, UserId = userId, NeedsTwoStep = true };
 
         var assignments = await userRoles.Query().Where(r => r.UserId == userId && r.OrganizationId == organizationId).ToListSafeAsync(ct);
         var roleIds = assignments.Select(a => a.RoleId).Distinct().ToList();

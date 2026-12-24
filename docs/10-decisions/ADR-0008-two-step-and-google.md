@@ -38,7 +38,7 @@ An account can belong to several organizations, so its protection is the person'
 1. **Resetting a member's lost second step.** Allowed for people with "Manage users" who have at least the member's access, and only if the member belongs to no other organization. Never for the owner or platform administrators. Others go through support, which runs a documented script. Allowing more would let one organization weaken an account that another depends on.
 2. **Google-only accounts must set a password** before they turn on two-step verification or unlink Google.
 3. **A person can't turn it off** while any of their organizations requires it.
-4. **Platform administrators** are not forced to use it. We recommend that they do.
+4. **Platform administrators** must use it: without it they only get the setup screen, and they can't turn it off. `App__RequireAdminTwoStep=false` switches this off in Development only.
 
 ## Consequences
 

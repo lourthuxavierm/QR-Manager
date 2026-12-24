@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Options;
 using QrManager.Application.Common.Exceptions;
 using QrManager.Application.Common.Extensions;
 using QrManager.Application.Common.Interfaces;
+using QrManager.Application.Common.Models;
 using QrManager.Application.Services.Security;
 using QrManager.Domain.Entities;
 using QrManager.Domain.Enums;
@@ -47,7 +49,7 @@ public sealed class TwoStepService(
     IRepository<User> users, IRepository<UserAuthenticator> authenticators, IRepository<UserRecoveryCode> recoveryCodes, IRepository<SignInChallenge> challenges,
     IRepository<Organization> organizations, IRepository<OrganizationMembership> memberships, IUnitOfWork unitOfWork, ITenantScope tenantScope,
     IAccessService access, ISessionService sessions, IExternalSignInService externalSignIns, ISecretProtector protector, IAuditLogService audit,
-    ISecurityNotices notices, ISecurityEventService security, TimeProvider clock) : ITwoStepService
+    ISecurityNotices notices, ISecurityEventService security, IOptions<AppOptions> options, TimeProvider clock) : ITwoStepService
 {
     public const int RecoveryCodeCount = 10;
     private const int RecoveryCodeLength = 16; // about 79 bits, so a fast hash is enough
@@ -65,7 +67,7 @@ public sealed class TwoStepService(
         using var _ = tenantScope.EnterPlatform();
         var user = await RequireUserAsync(userId, ct);
         var left = await recoveryCodes.Query().Where(c => c.UserId == userId && c.UsedAt == null).CountSafeAsync(ct);
-        return new TwoStepStatusDto(user.MfaEnabled, left, user.PasswordHash is not null, await RequiringOrganizationAsync(userId, ct));
+        return new TwoStepStatusDto(user.MfaEnabled, left, user.PasswordHash is not null, await RequiredByAsync(user, ct));
     }
 
     public Task<TwoStepSetupDto> BeginSetupAsync(long userId, string password, string? code, CancellationToken ct = default) => RunAsync<TwoStepSetupDto>(userId, async user =>
@@ -128,7 +130,7 @@ public sealed class TwoStepService(
         var person = await RunAsync<User>(userId, async user =>
         {
             if (!user.MfaEnabled) return (null, "Two-step verification is already off.");
-            if (await RequiringOrganizationAsync(userId, ct) is { } name)
+            if (await RequiredByAsync(user, ct) is { } name)
                 return (null, $"{name} requires two-step verification, so you can't turn it off. You can move it to another phone.");
             if (await CheckIdentityAsync(user, password, code, ct) is { } problem) return (null, problem);
             await RemoveAsync(user, ct);
@@ -274,8 +276,10 @@ public sealed class TwoStepService(
         foreach (var code in await recoveryCodes.Query().Where(c => c.UserId == user.Id).ToListSafeAsync(ct)) recoveryCodes.Remove(code);
     }
 
-    private async Task<string?> RequiringOrganizationAsync(long userId, CancellationToken ct)
+    private async Task<string?> RequiredByAsync(User user, CancellationToken ct)
     {
+        if (user.IsPlatformAdmin && options.Value.RequireAdminTwoStep) return "Your administrator role";
+        var userId = user.Id;
         var ids = await memberships.Query().Where(m => m.UserId == userId && m.MembershipStatus == MembershipStatus.Active).Select(m => m.OrganizationId).ToListSafeAsync(ct);
         return await organizations.Query().Where(o => ids.Contains(o.Id) && o.RequireTwoStep && o.RecordStatus == RecordStatus.Active).OrderBy(o => o.Id).Select(o => o.Name).FirstOrDefaultSafeAsync(ct);
     }

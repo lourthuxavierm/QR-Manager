@@ -98,6 +98,27 @@ public sealed class Subscription : AuditableEntity, ITenantOwned
         Status = SubscriptionStatus.Cancelled;
     }
 
+    /// <summary>
+    /// The payment for one cycle was returned in full: that cycle is taken off the end. Ends the plan now, without the grace
+    /// period, when no paid time is left; with <paramref name="othersPaid"/> a cycle that another payment covers is kept.
+    /// Returns true when something changed.
+    /// </summary>
+    public bool TakeBack(BillingCycle cycle, bool othersPaid, DateTime utcNow)
+    {
+        if (CurrentPeriodEnd is not { } end || Status is not (SubscriptionStatus.Active or SubscriptionStatus.Trialing or SubscriptionStatus.PastDue)) return false;
+        var earlier = cycle == BillingCycle.Yearly ? end.AddYears(-1) : end.AddMonths(-1);
+        if (earlier > utcNow)
+        {
+            CurrentPeriodEnd = earlier;
+            return true;
+        }
+        if (othersPaid) return false;
+        if (end > utcNow) CurrentPeriodEnd = utcNow;
+        CancelledAt ??= utcNow;
+        Status = SubscriptionStatus.Cancelled;
+        return true;
+    }
+
     /// <summary>Daily maintenance: moves the status when the paid period or the grace period ends. Returns true when it changed.</summary>
     public bool Age(DateTime utcNow)
     {
