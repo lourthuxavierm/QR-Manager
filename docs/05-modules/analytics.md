@@ -13,4 +13,4 @@ Eligible scan events, trends, device/browser categories, referrer where availabl
 ## KPIs
 Acquisition, activation, engagement, redirect reliability, analytics quality, revenue, retention and support.
 
-**Status:** Built. Retention period still to be decided.
+**Status:** Built. Individual scans are kept for 366 days, daily totals permanently.

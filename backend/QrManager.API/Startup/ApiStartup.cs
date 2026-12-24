@@ -28,7 +28,10 @@ public static class ApiStartup
         var (services, configuration) = (builder.Services, builder.Configuration);
         // Bulk CSV (1 MB as text) and a logo fit; anything larger is refused before it is read.
         builder.WebHost.ConfigureKestrel(k => { k.AddServerHeader = false; k.Limits.MaxRequestBodySize = 3 * 1024 * 1024; });
-        services.Configure<AppOptions>(configuration.GetSection("App"));
+        services.AddOptions<AppOptions>().Bind(configuration.GetSection("App"))
+            .Validate(o => builder.Environment.IsDevelopment() || o.HasPublicShortLink, "App:ShortLinkBaseUrl must be a public https address outside Development.")
+            .Validate(o => o.ScanRetentionDays >= 0, "App:ScanRetentionDays can't be negative.")
+            .ValidateOnStart();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddSingleton<RefreshTokenCookie>();

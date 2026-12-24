@@ -3,7 +3,7 @@ namespace QrManager.Application.Common.Models;
 /// <summary>Section <c>App</c>.</summary>
 public sealed class AppOptions
 {
-    /// <summary>Public origin of the short links printed in dynamic codes, e.g. https://qr.antonysoft.com. Changing it breaks printed codes.</summary>
+    /// <summary>Start of the short links printed in dynamic codes: https://qr.antonysoft.com/r in Production. Changing it breaks printed codes.</summary>
     public string ShortLinkBaseUrl { get; set; } = "http://localhost:5280/r";
 
     /// <summary>Origin of the web app, used in emailed links.</summary>
@@ -17,8 +17,12 @@ public sealed class AppOptions
     /// <summary>Shown on unpaid invoices: how to pay while no payment gateway is connected.</summary>
     public string PaymentInstructions { get; set; } = "Contact us to complete the payment.";
 
-    /// <summary>Days to keep individual scan events; 0 keeps them. Daily totals are always kept.</summary>
-    public int ScanRetentionDays { get; set; }
+    /// <summary>Days to keep individual scan events; 0 keeps them. Daily totals are always kept. 366 covers the longest report period.</summary>
+    public int ScanRetentionDays { get; set; } = 366;
+
+    /// <summary>A public https address. Outside Development anything else would be printed in codes that no phone can open.</summary>
+    public bool HasPublicShortLink => Uri.TryCreate(ShortLinkBaseUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
+        && uri.HostNameType == UriHostNameType.Dns && uri.Host.Contains('.') && !uri.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);
 
     public string ShortLink(string code) => $"{ShortLinkBaseUrl.TrimEnd('/')}/{code}";
 }
