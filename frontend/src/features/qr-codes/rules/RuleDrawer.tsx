@@ -13,7 +13,7 @@ export function RuleDrawer({ rule, timezone, countryAvailable, error, saving, on
   const [conditions, setConditions] = useState<RuleCondition[]>(rule?.conditions ?? [newCondition('device')]);
   const [problem, setProblem] = useState<string | null>(null);
   const free = CONDITION_TYPES.filter((t) => !conditions.some((c) => c.type === t) && (t !== 'country' || countryAvailable));
-  const change = (index: number, next: RuleCondition) => setConditions(conditions.map((c, i) => (i === index ? next : c)));
+  const update = (next: RuleCondition[]) => { setConditions(next); setProblem(null); };
   const submit = () => {
     const found = ruleProblem(conditions);
     setProblem(found);
@@ -30,10 +30,10 @@ export function RuleDrawer({ rule, timezone, countryAvailable, error, saving, on
         <Typography variant="h6" component="h3">When all of these match</Typography>
         {conditions.map((condition, index) => (
           <ConditionFields key={condition.type} condition={condition} choices={[condition.type, ...free]} timezone={timezone}
-            onChange={(next) => change(index, next)} onRemove={conditions.length > 1 ? () => setConditions(conditions.filter((_, i) => i !== index)) : undefined} />
+            onChange={(next) => update(conditions.map((c, i) => (i === index ? next : c)))} onRemove={conditions.length > 1 ? () => update(conditions.filter((_, i) => i !== index)) : undefined} />
         ))}
         {free[0] && conditions.length < MAX_CONDITIONS
-          ? <Button variant="outlined" sx={{ justifySelf: 'start' }} onClick={() => setConditions([...conditions, newCondition(free[0]!)])}>Add condition</Button> : null}
+          ? <Button variant="outlined" sx={{ justifySelf: 'start' }} onClick={() => update([...conditions, newCondition(free[0]!)])}>Add condition</Button> : null}
         {countryAvailable ? null : <Typography variant="body2" color="textSecondary">Country isn’t available: this service doesn’t receive the visitor’s country yet.</Typography>}
       </Box>
     </FormDrawer>

@@ -4,7 +4,7 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import { Alert, Autocomplete, Box, Button, FormControlLabel, IconButton, MenuItem, Paper, Switch, TextField, Typography } from '@mui/material';
 import NextLink from 'next/link';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { usePermission } from '../../../core/auth';
 import { ConfirmDialog, DeleteDialog } from '../../../shared/components/ConfirmDialog/ConfirmDialog';
@@ -30,7 +30,7 @@ export function RulesTab({ code, canChange }: { code: QrCodeDetail; canChange: b
       {(data) => {
         const card = { id: code.id, data, canRemove: canChange, canEdit: canChange && data.planAllows };
         return (
-          <Box sx={{ display: 'grid', gap: 3 }}>
+          <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'minmax(0, 1fr)' }}>
             {data.planAllows ? null : (
               <Alert severity="info" action={canUpgrade ? <Button color="inherit" size="small" component={NextLink} href="/billing">See plans</Button> : undefined}>
                 Schedules, passwords and visitor rules aren’t included in your plan. The ones you already have keep working, and you can remove them or switch them off.
@@ -80,7 +80,7 @@ function ScheduleCard({ id, data: { schedule, timezone }, canRemove, canEdit }: 
         {schedule ? `Opens from ${formatInZone(schedule.startsAt, timezone)}${schedule.endsAt ? ` until ${formatInZone(schedule.endsAt, timezone)}` : ', with no end'}. ` : 'The code always works. Set a start and an end if it should not. '}Times are in {timezone} time.
       </Typography>
       {canEdit ? (
-        <Box component="form" onSubmit={(e) => { e.preventDefault(); save.mutate(); }} sx={{ display: 'grid', gap: 2 }}>
+        <Box component="form" onSubmit={(e) => { e.preventDefault(); save.mutate(); }} sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <ErrorNotice error={save.error} />
           <TextField type="datetime-local" label="Start" required value={start} onChange={(e) => setStart(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
           <TextField type="datetime-local" label="End (optional)" value={end} onChange={(e) => setEnd(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
@@ -109,7 +109,7 @@ function PasswordCard({ id, data: { password: current, timezone }, canRemove, ca
         {current ? `Visitors enter a password first. Last changed ${formatInZone(current.updatedAt, timezone)}.${canEdit ? '' : current.hint ? ` Hint: ${current.hint}` : ''}` : 'Ask visitors for a password before the link opens. Everyone uses the same one.'}
       </Typography>
       {canEdit ? (
-        <Box component="form" onSubmit={(e) => { e.preventDefault(); save.mutate(); }} sx={{ display: 'grid', gap: 2 }}>
+        <Box component="form" onSubmit={(e) => { e.preventDefault(); save.mutate(); }} sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <ErrorNotice error={save.error} />
           <TextField label={current ? 'New password (leave empty to keep it)' : 'Password'} type={visible ? 'text' : 'password'} autoComplete="new-password" required={!current} value={password} onChange={(e) => setPassword(e.target.value)}
             helperText="At least 6 characters. Longer and not a common word is safer. We can’t show it again." slotProps={{ htmlInput: { minLength: 6, maxLength: 100 } }} />
@@ -131,19 +131,26 @@ function VisitorRules({ id, data: { rules, timezone, countryAvailable }, canRemo
   const [deleting, setDeleting] = useState<VisitorRule | null>(null);
   const [moved, setMoved] = useState('');
   const list = useRef<HTMLOListElement>(null);
+  const refocus = useRef<{ id: number | null; step: -1 | 1 } | null>(null);
   const save = useSave({ save: (next: VisitorRule[]) => rulesApi.saveRules(id, next), refresh: ['qr-codes'], success: 'Rules saved.', onDone: () => { setEditing(null); setDeleting(null); } });
   const move = useSave({
     save: ({ index, step }: { index: number; step: -1 | 1 }) => rulesApi.saveRules(id, moveRule(rules, index, step)), refresh: ['qr-codes'],
-    onDone: (_, { index, step }) => {
-      const position = index + step;
-      setMoved(`${rules[index]?.name} is now rule ${position + 1} of ${rules.length}.`);
-      // Moving the row drops the focus: put it back on the same button, or on the other one at an end of the list.
-      const buttons = list.current?.children[position]?.querySelectorAll<HTMLButtonElement>('button[data-move]');
-      const wanted = buttons?.[step < 0 ? 0 : 1];
-      (wanted?.disabled ? buttons?.[step < 0 ? 1 : 0] : wanted)?.focus();
-    },
+    onDone: (_, { index, step }) => setMoved(`${rules[index]?.name} is now rule ${index + step + 1} of ${rules.length}.`),
   });
-  const startMove = (index: number, step: -1 | 1) => { if (!move.isPending) move.mutate({ index, step }); };
+  const startMove = (index: number, step: -1 | 1) => {
+    if (move.isPending) return;
+    refocus.current = { id: rules[index]?.id ?? null, step };
+    move.mutate({ index, step }, { onError: () => { refocus.current = null; } });
+  };
+  // Moving the row drops the focus: put it back on the same button, or on the other one at an end of the list.
+  useEffect(() => {
+    const target = refocus.current;
+    if (!target) return;
+    refocus.current = null;
+    const buttons = list.current?.children[rules.findIndex((r) => r.id === target.id)]?.querySelectorAll<HTMLButtonElement>('button[data-move]');
+    const wanted = buttons?.[target.step < 0 ? 0 : 1];
+    (wanted?.disabled ? buttons?.[target.step < 0 ? 1 : 0] : wanted)?.focus();
+  }, [rules]);
   const close = () => { setEditing(null); setDeleting(null); save.reset(); };
   const editedRule = editing?.index == null ? null : rules[editing.index] ?? null;
   const store = (rule: VisitorRule) => save.mutate(editedRule ? rules.map((r) => (r.id === editedRule.id ? rule : r)) : [...rules, rule]);
@@ -152,7 +159,7 @@ function VisitorRules({ id, data: { rules, timezone, countryAvailable }, canRemo
     <Card title="Visitor rules" action={canEdit ? <Button variant="contained" disabled={rules.length >= MAX_RULES} onClick={() => setEditing({ index: null })}>Add rule</Button> : null}>
       <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>Send some visitors to another link, for example iPhones to the App Store. The first rule that matches is used.</Typography>
       {editing || deleting ? null : <ErrorNotice error={save.error ?? move.error} />}
-      <Box role="status" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>{moved}</Box>
+      <Box role="status" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)' }}>{moved}</Box>
       <Box component="ol" ref={list} sx={{ listStyle: 'none', m: 0, p: 0 }}>
         {rules.map((rule, index) => (
           <Box component="li" key={rule.id} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'flex-start', py: 1.5, borderTop: 1, borderColor: 'divider' }}>
