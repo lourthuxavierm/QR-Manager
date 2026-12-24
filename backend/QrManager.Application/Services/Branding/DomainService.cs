@@ -210,7 +210,7 @@ public sealed class DomainService(IRepository<CustomDomain> domains, IRepository
             return $"Another organization has connected this domain. If it is yours now, delete the other {TokenPrefix}… value from your DNS. We release the domain {CustomDomain.ReleaseAfter.Days} days after our daily check misses it.";
         holder.Revoke();
         // Written without a person: the other organization must not learn who took over.
-        await auditLogs.AddAsync(AuditLog.Create(holder.OrganizationId, null, "domain.released", "custom_domain", holder.Id, null, $$"""{"domain":"{{name}}"}""", Now), ct);
+        await auditLogs.AddAsync(AuditLog.Create(holder.OrganizationId, new AuditSource(AuditActorType.System, null), "domain.released", "custom_domain", holder.Id, null, $$"""{"domain":"{{name}}"}""", Now), ct);
         await unitOfWork.SaveChangesAsync(ct); // before the new owner: only one may be verified
         return null;
     }

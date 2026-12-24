@@ -26,7 +26,7 @@ public interface IApiKeyService
 }
 
 public sealed class ApiKeyService(IRepository<ApiKey> keys, IRepository<ApiKeyScope> scopes, IEntitlementService entitlements, IAccessService access,
-    IUnitOfWork unitOfWork, ITenantScope tenantScope, IAuditLogService audit, TimeProvider clock) : IApiKeyService
+    IUnitOfWork unitOfWork, ITenantScope tenantScope, IAuditLogService audit, ISecurityEventService security, TimeProvider clock) : IApiKeyService
 {
     /// <summary>What a key may be allowed to do. Account, member and billing actions always need a person.</summary>
     public static readonly IReadOnlyList<string> AllowedScopes = ["qr.view", "qr.create", "qr.update", "qr.archive", "analytics.view", "campaign.view"];
@@ -80,8 +80,16 @@ public sealed class ApiKeyService(IRepository<ApiKey> keys, IRepository<ApiKeySc
         var prefix = secret[Marker.Length..end];
         using var _ = tenantScope.EnterPlatform();
         var key = await keys.Query().FirstOrDefaultSafeAsync(k => k.KeyPrefix == prefix, ct);
-        if (key is null || !SecureTokens.Matches(key.SecretHash, secret)) return null;
-        if (!key.IsActive(Now) || !(await entitlements.GetAsync(key.OrganizationId, ct)).Allows(Features.ApiAccess)) return new(key.Id, key.OrganizationId, false);
+        if (key is null) return null;
+        var refused = !SecureTokens.Matches(key.SecretHash, secret) ? "wrong_secret" : key.RevokedAt is not null ? "revoked" : !key.IsActive(Now) ? "expired"
+            : !(await entitlements.GetAsync(key.OrganizationId, ct)).Allows(Features.ApiAccess) ? "plan" : null;
+        if (refused is not null)
+        {
+            await security.RecordRefusedKeyAsync(key, refused, ct);
+            await unitOfWork.SaveChangesAsync(ct);
+            // The usage log names only a key whose secret was right.
+            return refused == "wrong_secret" ? null : new(key.Id, key.OrganizationId, false);
+        }
         // Once a minute is precise enough and avoids a write on every call.
         if (key.LastUsedAt is null || Now - key.LastUsedAt > TimeSpan.FromMinutes(1))
         {

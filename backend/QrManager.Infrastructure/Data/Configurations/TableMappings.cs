@@ -51,6 +51,9 @@ public static class TableMappings
         modelBuilder.Entity<ReminderSettings>().ToTable("reminder_settings");
 
         modelBuilder.Entity<AuditLog>().ToTable("audit_logs");
+        modelBuilder.Entity<SecurityEvent>().ToTable("security_events");
+        modelBuilder.Entity<WebhookEndpoint>().ToTable("webhook_endpoints");
+        modelBuilder.Entity<WebhookDelivery>().ToTable("webhook_deliveries");
         modelBuilder.Entity<AbuseReport>().ToTable("abuse_reports");
         modelBuilder.Entity<BlockedDomain>().ToTable("blocked_domains");
 

@@ -50,6 +50,10 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
         services.AddScoped<IScanStore, InMemoryScanStore>();
         services.AddSingleton<IReminderLedger, InMemoryReminderLedger>();
         services.AddScoped<IApiUsageCleaner, InMemoryApiUsageCleaner>();
+        services.AddScoped<IWebhookStore, InMemoryWebhookStore>();
+        services.AddScoped<IRetentionStore, InMemoryRetentionStore>();
+        services.AddSingleton<IWebhookSender>(WebhookReceiver);
+        services.AddSingleton<IRequestContext>(Request);
         services.AddSingleton<IEmailSender>(this);
         services.AddSingleton<ITokenService>(this);
         services.AddSingleton<IPasswordHasher>(this);
@@ -66,6 +70,8 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
     public FakeClock Clock { get; } = new();
     public FakePaymentGateway Gateway { get; } = new();
     public FakeDns Dns { get; } = new();
+    public FakeWebhookReceiver WebhookReceiver { get; } = new();
+    public FakeRequestContext Request { get; } = new();
     public List<SentEmail> Emails { get; } = [];
     /// <summary>Makes the mail server refuse the addresses it returns true for.</summary>
     public Func<string, bool> RefusesEmail { get; set; } = _ => false;

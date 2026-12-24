@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using QrManager.Application.Common.Interfaces;
 using QrManager.Application.Services.Analytics;
 using QrManager.Application.Services.Auth;
@@ -10,6 +11,7 @@ using QrManager.Application.Services.Organizations;
 using QrManager.Application.Services.Platform;
 using QrManager.Application.Services.QrCodes;
 using QrManager.Application.Services.Security;
+using QrManager.Application.Services.Webhooks;
 
 namespace QrManager.Application;
 
@@ -49,6 +51,15 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IDomainService, DomainService>();
         services.AddScoped<IBrandingService, BrandingService>();
         services.AddScoped<IDailyTask, DomainCheckTask>();
+
+        services.TryAddScoped<IRequestContext, NoRequestContext>(); // the API registers its own first
+        services.AddScoped<ISecurityEventService, SecurityEventService>();
+        services.AddScoped<IWebhookOutbox, WebhookOutbox>();
+        services.AddScoped<IWebhookService, WebhookService>();
+        services.AddScoped<IWebhookDeliveryService, WebhookDeliveryService>();
+        services.AddScoped<IDailyTask, ScanSummaryTask>();
+        services.AddScoped<IDailyTask, WebhookRetentionTask>();
+        services.AddScoped<IDailyTask, SecurityEventRetentionTask>();
         return services;
     }
 }

@@ -118,9 +118,18 @@ public sealed class RoleController(IMemberService members) : BaseApiController
 }
 
 [Route("api/v1/audit-logs")]
-public sealed class AuditLogController(IAuditLogService audit) : BaseApiController
+public sealed class AuditLogController(IAuditLogService audit, ISecurityEventService security) : BaseApiController
 {
     [RequirePermission("audit.view"), HttpGet]
-    public async Task<IActionResult> List([FromQuery] PagedQuery query, [FromQuery] string? entityType, [FromQuery] long? entityId, CancellationToken ct) =>
-        OkResponse(await audit.ListAsync(OrgId, query, entityType, entityId, ct));
+    public async Task<IActionResult> List([FromQuery] PagedQuery query, [FromQuery] AuditFilter filter, CancellationToken ct) => OkResponse(await audit.ListAsync(OrgId, query, filter, ct));
+
+    [RequirePermission("audit.view"), HttpGet("options")]
+    public async Task<IActionResult> Options(CancellationToken ct) => OkResponse(await audit.GetOptionsAsync(OrgId, ct));
+
+    [RequirePermission("audit.view"), HttpGet("export")]
+    public async Task<IActionResult> Export([FromQuery] string? search, [FromQuery] AuditFilter filter, CancellationToken ct) => FileResponse(await audit.ExportAsync(OrgId, search, filter, ct));
+
+    /// <summary>Sign-in, password and key events, for the owner.</summary>
+    [RequirePermission("audit.view"), HttpGet("security")]
+    public async Task<IActionResult> Security([FromQuery] PagedQuery query, CancellationToken ct) => OkResponse(await security.ListAsync(OrgId, query, ct));
 }

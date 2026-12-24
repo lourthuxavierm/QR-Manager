@@ -23,6 +23,9 @@ public sealed class AppOptions
     /// <summary>Days to keep the API usage log; 0 keeps it.</summary>
     public int ApiUsageRetentionDays { get; set; } = 90;
 
+    /// <summary>Days to keep security events (sign-ins with addresses); 0 keeps them.</summary>
+    public int SecurityEventRetentionDays { get; set; } = 366;
+
     /// <summary>A public https address. Outside Development anything else would be printed in codes that no phone can open.</summary>
     public bool HasPublicShortLink => Uri.TryCreate(ShortLinkBaseUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
         && uri.HostNameType == UriHostNameType.Dns && uri.Host.Contains('.') && !uri.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);

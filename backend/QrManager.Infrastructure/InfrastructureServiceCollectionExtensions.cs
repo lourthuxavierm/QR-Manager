@@ -31,6 +31,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IDatabaseMaintenance, DatabaseMaintenance>();
         services.AddScoped<IReminderLedger, ReminderLedger>();
         services.AddScoped<IApiUsageCleaner, ApiUsageCleaner>();
+        services.AddScoped<IWebhookStore, WebhookStore>();
+        services.AddScoped<IRetentionStore, RetentionStore>();
 
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddSingleton<IQrMatrixEncoder, QrCoderMatrixEncoder>();
@@ -54,6 +56,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ApiUsageQueue>();
         services.AddSingleton<IApiUsageQueue>(provider => provider.GetRequiredService<ApiUsageQueue>());
         services.AddHostedService<ApiUsageWriter>();
+        services.AddSingleton<IWebhookSender>(_ => new WebhookSender(WebhookSender.CreateHandler()));
+        if (configuration.GetValue("BackgroundJobs:Enabled", true)) services.AddHostedService<WebhookWorker>();
         if (configuration.GetValue("BackgroundJobs:Enabled", true)) services.AddHostedService<MaintenanceWorker>();
         return services;
     }
