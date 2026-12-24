@@ -8,7 +8,7 @@ using QrManager.Application.Services.Billing;
 
 namespace QrManager.Infrastructure.BackgroundServices;
 
-/// <summary>At start and once a day: scan partitions, scan retention, subscription and invoice status. Safe to run on several instances.</summary>
+/// <summary>At start and once a day: scan partitions, scan retention, subscription and invoice status, then every <see cref="IDailyTask"/>. Safe to run on several instances.</summary>
 public sealed class MaintenanceWorker(IServiceScopeFactory scopes, IOptions<AppOptions> options, TimeProvider clock, ILogger<MaintenanceWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -22,6 +22,7 @@ public sealed class MaintenanceWorker(IServiceScopeFactory scopes, IOptions<AppO
                 if (options.Value.ScanRetentionDays > 0)
                     await StepAsync("scan retention", s => s.GetRequiredService<IDatabaseMaintenance>().DeleteScansBeforeAsync(clock.GetUtcNow().UtcDateTime.AddDays(-options.Value.ScanRetentionDays), stoppingToken));
                 await StepAsync("subscriptions", s => s.GetRequiredService<IBillingService>().AgeSubscriptionsAsync(stoppingToken));
+                foreach (var name in TaskNames()) await StepAsync(name, s => s.GetServices<IDailyTask>().Single(t => t.Name == name).RunAsync(stoppingToken));
             }
             while (await timer.WaitForNextTickAsync(stoppingToken));
         }
@@ -29,6 +30,12 @@ public sealed class MaintenanceWorker(IServiceScopeFactory scopes, IOptions<AppO
         {
             // Shutting down.
         }
+    }
+
+    private List<string> TaskNames()
+    {
+        using var scope = scopes.CreateScope();
+        return [.. scope.ServiceProvider.GetServices<IDailyTask>().Select(t => t.Name)];
     }
 
     /// <summary>One failing step does not stop the others.</summary>

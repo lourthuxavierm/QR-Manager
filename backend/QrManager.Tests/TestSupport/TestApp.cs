@@ -27,7 +27,7 @@ public sealed record SentEmail(string To, string Subject, string Body)
 }
 
 /// <summary>The real services on in-memory tables. Each call runs in its own scope, like a request.</summary>
-public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrMatrixEncoder, IScanQueue
+public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrMatrixEncoder, IScanQueue, ISecretProtector
 {
     public const string Password = "correct-horse-battery";
     private readonly ServiceProvider _provider;
@@ -50,6 +50,7 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
         services.AddSingleton<IPasswordHasher>(this);
         services.AddSingleton<IQrMatrixEncoder>(this);
         services.AddSingleton<IScanQueue>(this);
+        services.AddSingleton<ISecretProtector>(this);
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 
@@ -110,6 +111,9 @@ public sealed class TestApp : IEmailSender, ITokenService, IPasswordHasher, IQrM
     (string Token, DateTime ExpiresAt) ITokenService.CreateAccessToken(User user, long organizationId) => ($"access:{user.Id}:{organizationId}", Clock.Now.UtcDateTime.AddMinutes(15));
     string IPasswordHasher.HashPassword(string password) => "hashed:" + password;
     bool IPasswordHasher.VerifyPassword(string hashedPassword, string providedPassword) => hashedPassword == "hashed:" + providedPassword;
+
+    string ISecretProtector.Protect(string plainText, string purpose) => $"protected:{purpose}:{plainText}";
+    string ISecretProtector.Unprotect(string protectedText, string purpose) => protectedText[$"protected:{purpose}:".Length..];
 
     /// <summary>The right shape for the renderer; the content is not a real code.</summary>
     bool[,] IQrMatrixEncoder.Encode(string text, bool highCorrection)

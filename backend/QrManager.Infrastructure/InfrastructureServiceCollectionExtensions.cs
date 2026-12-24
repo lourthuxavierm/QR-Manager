@@ -36,6 +36,7 @@ public static class InfrastructureServiceCollectionExtensions
     public static IServiceCollection AddQrManagerCoreServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<IPasswordHasher, PasswordHasherAdapter>();
+        services.AddSingleton<ISecretProtector, AesSecretProtector>();
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
         services.AddSingleton<ScanQueue>();
         services.AddSingleton<IScanQueue>(provider => provider.GetRequiredService<ScanQueue>());

@@ -6,6 +6,8 @@ import CampaignIcon from '@mui/icons-material/CampaignOutlined';
 import CreditCardIcon from '@mui/icons-material/CreditCardOutlined';
 import DashboardIcon from '@mui/icons-material/DashboardOutlined';
 import GppMaybeIcon from '@mui/icons-material/GppMaybeOutlined';
+import LanguageIcon from '@mui/icons-material/LanguageOutlined';
+import WebhookIcon from '@mui/icons-material/WebhookOutlined';
 import GroupIcon from '@mui/icons-material/GroupOutlined';
 import HistoryIcon from '@mui/icons-material/HistoryOutlined';
 import InsightsIcon from '@mui/icons-material/InsightsOutlined';
@@ -52,6 +54,7 @@ export const NAVIGATION: NavSection[] = [
     label: 'Organization',
     items: [
       { label: 'Profile', href: '/organization', icon: BusinessIcon, permission: 'organization.view' },
+      { label: 'Domains and branding', href: '/branding', icon: LanguageIcon, permission: 'branding.manage' },
       { label: 'Branches', href: '/branches', icon: AccountTreeIcon, permission: 'branches.view' },
       { label: 'Members', href: '/members', icon: GroupIcon, permission: 'users.view' },
       { label: 'Roles', href: '/roles', icon: AdminPanelSettingsIcon, permission: 'users.view' },
@@ -63,6 +66,7 @@ export const NAVIGATION: NavSection[] = [
     items: [
       { label: 'Billing', href: '/billing', icon: CreditCardIcon, permission: 'billing.view' },
       { label: 'API keys', href: '/api-keys', icon: KeyIcon, permission: 'api.manage' },
+      { label: 'Webhooks', href: '/webhooks', icon: WebhookIcon, permission: 'webhooks.manage' },
     ],
   },
   {

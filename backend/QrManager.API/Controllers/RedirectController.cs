@@ -1,4 +1,3 @@
-using System.Net;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -40,17 +39,7 @@ public sealed class RedirectController(IRedirectService redirects, IConfiguratio
 
     private ContentResult Page(int status, string title, string text)
     {
-        Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
-        var report = WebUtility.HtmlEncode($"{options.Value.WebBaseUrl.TrimEnd('/')}/report");
-        return new ContentResult
-        {
-            StatusCode = status,
-            ContentType = "text/html; charset=utf-8",
-            Content = $$"""
-                <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{{title}}</title>
-                <style>body{font:16px/1.6 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#F3F6FB;color:#1b2430}main{max-width:420px;margin:16px;padding:32px;background:#fff;border:1px solid #E3E8F1;border-radius:12px}h1{font-size:22px;line-height:1.3;margin:0 0 8px}p{margin:0 0 16px;color:#4a5565}a{color:#0A3D91}</style></head>
-                <body><main><h1>{{title}}</h1><p>{{text}}</p><a href="{{report}}">Report a problem with this link</a></main></body></html>
-                """,
-        };
+        Response.Headers.ContentSecurityPolicy = PublicPage.ContentSecurityPolicy;
+        return PublicPage.Render(status, title, text, $"{options.Value.WebBaseUrl.TrimEnd('/')}/report");
     }
 }

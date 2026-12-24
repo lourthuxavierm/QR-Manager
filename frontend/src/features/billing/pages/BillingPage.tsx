@@ -16,7 +16,7 @@ import { formatDate, formatMoney, formatNumber } from '../../../shared/utils/for
 import { billingApi, useInvoices, usePlans, useSubscription } from '../api';
 import type { BillingCycle, Plan } from '../api';
 
-const FEATURES: Record<string, string> = { analytics: 'Scan analytics', campaigns: 'Campaigns', branches: 'Branches', team_members: 'Team members and roles', bulk_generation: 'Bulk generation', api_access: 'API access', custom_domain: 'Custom domain (planned)' };
+const FEATURES: Record<string, string> = { analytics: 'Scan analytics', campaigns: 'Campaigns', branches: 'Branches', team_members: 'Team members and roles', bulk_generation: 'Bulk generation', api_access: 'API access', code_rules: 'Schedules, passwords and visitor rules', webhooks: 'Webhooks', custom_domain: 'Custom domains', white_label: 'Your own branding', advanced_audit: 'Extended audit log' };
 
 export function planFeatures(plan: Plan): string[] {
   const limit = (code: string) => plan.entitlements.find((e) => e.feature === code && e.enabled);
