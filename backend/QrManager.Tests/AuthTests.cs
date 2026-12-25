@@ -53,8 +53,48 @@ public sealed class AuthTests
         await _app.SignUpAsync("asha@example.com", "Asha Stores");
         var first = await Login();
         var second = await Refresh(first.RefreshToken);
+        _app.Clock.Now += RefreshToken.RepeatWindow;
         await Assert.ThrowsAsync<SignInException>(() => Refresh(first.RefreshToken));
         await Assert.ThrowsAsync<SignInException>(() => Refresh(second.RefreshToken));
+    }
+
+    [Fact]
+    public async Task A_lost_answer_can_be_asked_for_again_and_leaves_one_working_token()
+    {
+        await _app.SignUpAsync("asha@example.com", "Asha Stores");
+        var elsewhere = await Login();
+        var first = await Login();
+        var lost = await Refresh(first.RefreshToken);
+        var again = await Refresh(first.RefreshToken);
+        var third = await Refresh(first.RefreshToken);
+        _app.Clock.Now += TimeSpan.FromMinutes(10);
+        await Refresh(third.RefreshToken);
+        await Refresh(elsewhere.RefreshToken);
+        // Someone who copied an answer on the way is still found out.
+        await Assert.ThrowsAsync<SignInException>(() => Refresh(lost.RefreshToken));
+        Assert.DoesNotContain(_app.Database.Table<RefreshToken>(), t => t.IsActive(_app.Clock.Now.UtcDateTime));
+        Assert.NotEqual(lost.RefreshToken, again.RefreshToken);
+    }
+
+    [Fact]
+    public async Task Signing_out_also_ends_the_token_whose_answer_was_lost()
+    {
+        await _app.SignUpAsync("asha@example.com", "Asha Stores");
+        var first = await Login();
+        var lost = await Refresh(first.RefreshToken);
+        await _app.Call<IAuthService>(a => a.LogoutAsync(first.RefreshToken));
+        await Assert.ThrowsAsync<SignInException>(() => Refresh(first.RefreshToken));
+        await Assert.ThrowsAsync<SignInException>(() => Refresh(lost.RefreshToken));
+    }
+
+    [Fact]
+    public async Task A_replaced_token_does_not_bring_back_a_session_that_was_ended()
+    {
+        await _app.SignUpAsync("asha@example.com", "Asha Stores");
+        var first = await Login();
+        var second = await Refresh(first.RefreshToken);
+        await _app.Call<IAuthService>(a => a.LogoutAsync(second.RefreshToken));
+        await Assert.ThrowsAsync<SignInException>(() => Refresh(first.RefreshToken));
     }
 
     [Fact]

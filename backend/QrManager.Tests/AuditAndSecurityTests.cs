@@ -178,6 +178,7 @@ public sealed class AuditAndSecurityTests
         await _app.SignUpAsync("asha@example.com", "Asha Stores", "ENTERPRISE");
         var session = await Login("asha@example.com", TestApp.Password);
         await _app.Call<IAuthService, AuthResult>(a => a.RefreshAsync(session.RefreshToken, null));
+        _app.Clock.Now += RefreshToken.RepeatWindow;
         for (var i = 0; i < 2; i++) await Assert.ThrowsAsync<SignInException>(() => _app.Call<IAuthService, AuthResult>(a => a.RefreshAsync(session.RefreshToken, null)));
         Assert.Equal(SecuritySeverity.High, Assert.Single((await Security()).Items, e => e.Event == SecurityEvents.SessionsRevoked).Severity);
     }

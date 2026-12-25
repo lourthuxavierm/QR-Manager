@@ -115,35 +115,47 @@ public sealed class AuthService(
     {
         using var _ = tenantScope.EnterPlatform();
         var hash = SecureTokens.Hash(refreshToken);
-        // One at a time per token, so two parallel refreshes can't both rotate it.
+        // One at a time per person, so two parallel refreshes can't both replace the same token.
+        var userId = await refreshTokens.Query().Where(t => t.TokenHash == hash).Select(t => t.UserId).FirstOrDefaultSafeAsync(ct);
+        if (userId == 0) throw new SignInException(SessionService.SessionEnded);
         var result = await unitOfWork.InTransactionAsync<AuthResult?>(async () =>
         {
             var stored = await refreshTokens.Query().FirstOrDefaultSafeAsync(t => t.TokenHash == hash, ct);
             if (stored is null) return null;
-            if (!stored.IsActive(Now))
+            // The new token always takes over from the newest one, so a session never has two that work.
+            var current = await NewestAsync(stored, ct);
+            if (!current.IsActive(Now))
             {
-                // A replaced token used again was copied: end every session of the user. Saved even though the refresh is refused.
-                if (stored.ReplacedById is not null && await sessions.RevokeAllAsync(stored.UserId, ct: ct) > 0) await security.RecordAccountAsync(SecurityEvents.SessionsRevoked, stored.UserId, ct);
+                // A replaced token used again later was copied: end every session of the user. Saved even though the refresh is refused.
+                if (stored.ReplacedById is not null && !stored.CanRepeat(Now) && await sessions.RevokeAllAsync(stored.UserId, ct: ct) > 0) await security.RecordAccountAsync(SecurityEvents.SessionsRevoked, stored.UserId, ct);
                 await unitOfWork.SaveChangesAsync(ct);
                 return null;
             }
 
             var user = await users.Query().FirstOrDefaultSafeAsync(u => u.Id == stored.UserId, ct);
             var allowed = user is { RecordStatus: RecordStatus.Active } ? await sessions.ListOrganizationsAsync(user.Id, ct) : [];
-            var organization = allowed.FirstOrDefault(o => o.Id == stored.OrganizationId) ?? allowed.FirstOrDefault();
+            var organization = allowed.FirstOrDefault(o => o.Id == current.OrganizationId) ?? allowed.FirstOrDefault();
             if (organization is null)
             {
-                stored.Revoke(Now);
+                current.Revoke(Now);
                 await unitOfWork.SaveChangesAsync(ct);
                 return null;
             }
 
             var (next, session) = await sessions.IssueAsync(user!, organization.Id, ip, ct);
-            stored.ReplaceWith(next, Now);
+            current.ReplaceWith(next, Now);
             await unitOfWork.SaveChangesAsync(ct);
             return session;
-        }, $"refresh:{hash}", ct);
+        }, $"refresh:{userId}", ct);
         return result ?? throw new SignInException(SessionService.SessionEnded);
+    }
+
+    /// <summary>The token itself, or the one that took over from it a moment ago.</summary>
+    private async Task<RefreshToken> NewestAsync(RefreshToken token, CancellationToken ct)
+    {
+        if (!token.CanRepeat(Now)) return token;
+        while (token.ReplacedById is { } next && await refreshTokens.Query().FirstOrDefaultSafeAsync(t => t.Id == next, ct) is { } newer) token = newer;
+        return token;
     }
 
     public async Task LogoutAsync(string? refreshToken, CancellationToken ct = default)
@@ -152,7 +164,7 @@ public sealed class AuthService(
         using var _ = tenantScope.EnterPlatform();
         var hash = SecureTokens.Hash(refreshToken);
         var stored = await refreshTokens.Query().FirstOrDefaultSafeAsync(t => t.TokenHash == hash, ct);
-        stored?.Revoke(Now);
+        if (stored is not null) (await NewestAsync(stored, ct)).Revoke(Now);
         await unitOfWork.SaveChangesAsync(ct);
     }
 

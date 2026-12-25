@@ -80,6 +80,9 @@ public sealed class User : MasterEntity
 
 public sealed class RefreshToken : Entity
 {
+    /// <summary>A replaced token still works this long, because the answer with the new one can get lost: a second reload, a bad connection.</summary>
+    public static readonly TimeSpan RepeatWindow = TimeSpan.FromSeconds(30);
+
     private RefreshToken() { }
 
     public long UserId { get; private set; }
@@ -87,6 +90,7 @@ public sealed class RefreshToken : Entity
     public string TokenHash { get; private set; } = string.Empty;
     public DateTime ExpiresAt { get; private set; }
     public DateTime? RevokedAt { get; private set; }
+    /// <summary>The token that took over. Null when the session was ended instead.</summary>
     public long? ReplacedById { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public string? CreatedIp { get; private set; }
@@ -102,6 +106,9 @@ public sealed class RefreshToken : Entity
     };
 
     public bool IsActive(DateTime utcNow) => RevokedAt is null && ExpiresAt > utcNow;
+
+    /// <summary>Replaced a moment ago.</summary>
+    public bool CanRepeat(DateTime utcNow) => ReplacedById is not null && ExpiresAt > utcNow && utcNow < RevokedAt + RepeatWindow;
 
     public void Revoke(DateTime utcNow) => RevokedAt ??= utcNow;
 

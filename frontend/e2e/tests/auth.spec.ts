@@ -38,6 +38,22 @@ test('a protected page asks for sign-in, returns there, and keeps the session un
   await page.context().close();
 });
 
+test('reloading before the answer arrived does not sign anyone out', async ({ newOwner }) => {
+  const { page } = await newOwner();
+  await page.goto('/billing');
+  await expect(page.getByRole('heading', { name: 'Free plan' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  // The browser still has the old cookie when the answer with the new one is lost.
+  const before = await page.context().cookies();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Free plan' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(await page.context().cookies()).not.toEqual(before);
+  await page.context().addCookies(before);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Free plan' })).toBeVisible();
+});
+
 test.describe('with errors on purpose', () => {
   test.use({ allowConsoleErrors: true });
 
