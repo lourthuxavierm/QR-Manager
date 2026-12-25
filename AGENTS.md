@@ -27,6 +27,7 @@ architecture and conventions; differences are recorded in `docs/10-decisions`.
 | `backend/database` | `schema/` (migration SQL), `roles/`, `validation/` |
 | `frontend/src/app` | Next.js routes: metadata and one feature page each |
 | `frontend/src/features/<feature>` | `api`, `components`, `pages` |
+| `frontend/e2e` | Browser tests with Playwright |
 | `frontend/src/shared`, `core`, `layouts`, `theme` | Shared components, session and API client, shell, theme |
 
 ## Code rules
@@ -53,6 +54,7 @@ dotnet ef database update --project QrManager.Infrastructure --startup-project Q
 # frontend/
 npm run dev            # http://localhost:3000
 npm run quality:core   # typecheck, lint, tests, build
+npm run test:e2e       # browser tests, see docs/10-testing/browser-tests.md
 ```
 
 ## Adding a migration

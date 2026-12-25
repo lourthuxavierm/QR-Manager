@@ -92,8 +92,9 @@ export function AcceptInvitePage() {
   const token = useLinkToken();
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
-  const invitation = useQuery({ queryKey: ['invitation', token], queryFn: () => api.post<InvitationPreview>('/auth/invitations/preview', { token: token! }), enabled: !!token });
   const accept = useSignIn(() => api.post<SignInResponse>('/auth/invitations/accept', { token, name, password }));
+  // Joining uses the invitation up and drops cached data: asking about it again would only show an error.
+  const invitation = useQuery({ queryKey: ['invitation', token], queryFn: () => api.post<InvitationPreview>('/auth/invitations/preview', { token: token! }), enabled: !!token && !accept.isPending && !accept.isSuccess });
   if (accept.challenge) return <TwoStepForm challenge={accept.challenge} onSession={accept.finish} onRestart={null} />;
   if (token === null || invitation.error) return <AuthMessage title="This invitation doesn’t work">It may have expired or been used. Ask the person who invited you for a new one.</AuthMessage>;
   if (!invitation.data) return <LoadingSpinner />;

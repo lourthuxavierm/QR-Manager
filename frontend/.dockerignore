@@ -20,3 +20,4 @@ e2e-next
 .idea
 Dockerfile
 .dockerignore
+playwright.config.ts

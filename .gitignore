@@ -28,6 +28,8 @@ backend/.vs/
 # Frontend
 frontend/node_modules/
 frontend/.next/
+frontend/playwright-report/
+frontend/test-results/
 frontend/next-env.d.ts
 frontend/*.tsbuildinfo
 

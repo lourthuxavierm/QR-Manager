@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - Phase 4: branches, members, custom roles, campaigns, templates, bulk generation.
 - Phase 5: plans, limits, invoices, manual payment confirmation, API keys.
 - CI for backend, frontend and secrets.
+- Browser tests of the whole product on every pull request.
 - Two-step verification with authenticator apps and recovery codes. An owner can require it for every member.
 - Sign-in and sign-up with Google.
 - Schedules, passwords and visitor rules for dynamic codes, with a test box.
@@ -35,3 +36,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 - The original script stopped with an error: `qr_designs` referenced a key that `qr_code_assets` did not have.
 - Invitations of an organization whose name has a line break are sent. Sign-in requests never print a password in a log.
+- Joining with an invitation no longer asks for the used invitation again.

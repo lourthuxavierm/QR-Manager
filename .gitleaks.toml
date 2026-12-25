@@ -7,6 +7,9 @@ description = "Example env files, disposable CI passwords and test fixtures"
 paths = [
   '''backend/env\..*\.example$''',
   '''\.github/workflows/backend-ci\.yml$''',
+  '''\.github/workflows/browser-tests\.yml$''',
+  '''frontend/playwright\.config\.ts$''',
+  '''frontend/e2e/.*\.ts$''',
   '''backend/QrManager\.Tests/.*''',
   '''frontend/.*\.test\.tsx?$''',
 ]
