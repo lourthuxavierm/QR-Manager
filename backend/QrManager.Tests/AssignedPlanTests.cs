@@ -19,7 +19,7 @@ public sealed class AssignedPlanTests
     private DateOnly In(int days) => DateOnly.FromDateTime(Now).AddDays(days);
 
     private Task SignUp() => _app.SignUpAsync("asha@example.com", "Asha Stores");
-    private Task<InvoiceDto> Assign(DateOnly end, decimal price = 25_000m, string plan = "ENTERPRISE") => _app.Call<IBillingService, InvoiceDto>(b => b.AssignPlanAsync(Org, new(plan, price, end)));
+    private async Task<InvoiceDto> Assign(DateOnly end, decimal price = 25_000m, string plan = "ENTERPRISE") => (await _app.Call<IBillingService, AssignedPlanDto>(b => b.AssignPlanAsync(Org, new(plan, price, end)))).Invoice;
     private Task<SubscriptionDto> Current() => _app.Call<IBillingService, SubscriptionDto>(b => b.GetSubscriptionAsync(Org));
     private Task Confirm() => _app.Call<IBillingService>(async b => await b.ConfirmPaymentAsync(Assert.Single(await b.ListPendingPaymentsAsync()).PaymentId, "UTR1"));
     private Task Age() => _app.Call<IBillingService>(b => b.AgeSubscriptionsAsync());
@@ -73,7 +73,7 @@ public sealed class AssignedPlanTests
         await Assert.ThrowsAsync<AppException>(() => Assign(In(6)));
         await Assert.ThrowsAsync<AppException>(() => Assign(In(6 * 366)));
         await Assert.ThrowsAsync<AppException>(() => Assign(In(100), plan: "FREE"));
-        await Assert.ThrowsAsync<NotFoundException>(() => _app.Call<IBillingService, InvoiceDto>(b => b.AssignPlanAsync(999, new("ENTERPRISE", 1, In(100)))));
+        await Assert.ThrowsAsync<NotFoundException>(() => _app.Call<IBillingService, AssignedPlanDto>(b => b.AssignPlanAsync(999, new("ENTERPRISE", 1, In(100)))));
         Assert.Empty(_app.Database.Table<Invoice>());
     }
 
@@ -98,6 +98,38 @@ public sealed class AssignedPlanTests
         await Assert.ThrowsAsync<ConflictException>(() => Assign(In(100)));
         await _app.Call<IBillingService>(b => b.VoidInvoiceForCustomerAsync(Org, wrong.Id));
         Assert.Equal(25_000m, (await Assign(In(100))).Total);
+    }
+
+    [Fact]
+    public async Task The_people_who_manage_billing_get_the_invoice_by_email_and_hear_when_it_is_cancelled()
+    {
+        await _app.SignUpAsync("asha@example.com", "Asha Stores", "PROFESSIONAL");
+        var owner = (_app.Caller.UserId, _app.Caller.OrganizationId);
+        await _app.JoinAsync("billing@example.com", null, "billing.manage");
+        (_app.Caller.UserId, _app.Caller.OrganizationId) = owner;
+        await _app.JoinAsync("codes@example.com", null, "qr.view");
+        var before = _app.Emails.Count;
+
+        var assigned = await _app.Call<IBillingService, AssignedPlanDto>(b => b.AssignPlanAsync(Org, new("ENTERPRISE", 25_000m, In(100))));
+        Assert.Equal(2, assigned.EmailedTo);
+        var sent = _app.Emails.Skip(before).ToList();
+        Assert.Equal(["asha@example.com", "billing@example.com"], sent.Select(e => e.To));
+        Assert.All(sent, e => Assert.Contains("INR 25,000.00", e.Body));
+        Assert.All(sent, e => Assert.Contains(assigned.Invoice.Number, e.Subject));
+
+        await _app.Call<IBillingService>(b => b.VoidInvoiceForCustomerAsync(Org, assigned.Invoice.Id));
+        Assert.Equal(before + 4, _app.Emails.Count);
+        Assert.Contains("Don't pay it", _app.Emails[^1].Body);
+    }
+
+    [Fact]
+    public async Task A_mail_failure_keeps_the_invoice_and_is_reported()
+    {
+        await SignUp();
+        _app.RefusesEmail = _ => true;
+        var assigned = await _app.Call<IBillingService, AssignedPlanDto>(b => b.AssignPlanAsync(Org, new("ENTERPRISE", 25_000m, In(100))));
+        Assert.Equal(0, assigned.EmailedTo);
+        Assert.Single(_app.Database.Table<Invoice>());
     }
 
     [Fact]

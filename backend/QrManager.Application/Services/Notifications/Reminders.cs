@@ -107,6 +107,6 @@ public static class Reminders
         ? $" The price is {Money(price, plan.CurrencyCode)} for one {(s.BillingCycle == BillingCycle.Yearly ? "year" : "month")}{(taxAdded ? ", plus tax" : "")}." : "";
 
     private static string In(int days) => days switch { <= 0 => "today", 1 => "tomorrow", _ => $"in {days} days" };
-    private static string Date(DateOnly day) => day.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
-    private static string Money(decimal amount, string currency) => string.Create(CultureInfo.InvariantCulture, $"{currency} {amount:N2}");
+    public static string Date(DateOnly day) => day.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+    public static string Money(decimal amount, string currency) => string.Create(CultureInfo.InvariantCulture, $"{currency} {amount:N2}");
 }

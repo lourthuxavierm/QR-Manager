@@ -20,7 +20,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - Reminder emails for plans, invoices, monthly scans and API keys. API usage log, kept for 90 days.
 - Custom short-link domains with DNS verification, and an organization's own branding on public pages and in the sidebar.
 - Webhooks with signed requests, retries and delivery history.
-- Platform > Customers: every organization with its plan. Assign any paid plan, also Enterprise, at an agreed price until an agreed day.
+- Platform > Customers: every organization with its plan. Assign any paid plan, also Enterprise, at an agreed price until an agreed day. The customer gets the invoice by email.
 - Audit log: filters by person and date, detail view, addresses, export, and security events for owners.
 
 ### Changed
@@ -36,6 +36,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
   instead of PostgreSQL enums; `qr_codes.campaign_id` is gone because `campaign_qr_codes` holds the link.
 
 ### Fixed
+- Reloading a page twice quickly no longer signs people out on all their devices. A replaced session token works for 30 more seconds.
 - The original script stopped with an error: `qr_designs` referenced a key that `qr_code_assets` did not have.
 - Invitations of an organization whose name has a line break are sent. Sign-in requests never print a password in a log.
 - Messages no longer cover the buttons at the bottom of a form.

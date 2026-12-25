@@ -50,7 +50,9 @@ Customers can't buy Enterprise themselves. The platform team assigns it under Pl
 - An invoice that is still unpaid when the agreed time is over is cancelled by the daily maintenance.
 - A full refund moves the end back to where it was before that payment, or ends the plan.
 
-No email is sent when the invoice is created. Tell the customer; the first reminder goes out 2 days before it is due. See
+The owner and everyone who manages billing for the whole organization get an email when the invoice is created, and when the platform
+team cancels it. The email has the amount and a link to the Billing page, never bank details. If it can't be sent, the invoice stays and
+the page says so. See
 [ADR-0013](../10-decisions/ADR-0013-plans-at-an-agreed-price.md).
 
 ## Turning on Razorpay

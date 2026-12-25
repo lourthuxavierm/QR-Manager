@@ -1,3 +1,4 @@
+import { emailedLink } from '../support/api';
 import { PLATFORM_ADMIN } from '../support/settings';
 import { expect, signIn, test } from '../support/test';
 
@@ -54,7 +55,7 @@ test('the platform team assigns Enterprise at an agreed price, and its features 
   await expect(row.getByRole('button', { name: 'Assign plan' })).toBeVisible();
   await assign('25000');
 
-  await page.goto('/billing');
+  await page.goto(await emailedLink(page.request, email, '/billing'));
   await expect(page.getByText('₹25,000 is waiting for payment')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Free plan' })).toBeVisible();
 

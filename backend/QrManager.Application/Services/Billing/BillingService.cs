@@ -4,6 +4,7 @@ using QrManager.Application.Common.Exceptions;
 using QrManager.Application.Common.Extensions;
 using QrManager.Application.Common.Interfaces;
 using QrManager.Application.Common.Models;
+using QrManager.Application.Services.Notifications;
 using QrManager.Application.Services.Security;
 using QrManager.Domain.Entities;
 using QrManager.Domain.Enums;
@@ -19,6 +20,8 @@ public sealed record CheckoutRequest(string PlanCode, BillingCycle BillingCycle)
 /// <param name="Price">Agreed with the customer, before tax.</param>
 /// <param name="EndDate">Last day of the plan, in the customer's time zone.</param>
 public sealed record AssignPlanRequest(string PlanCode, decimal Price, DateOnly EndDate);
+/// <param name="EmailedTo">How many people got the invoice by email. 0 means that nobody was told.</param>
+public sealed record AssignedPlanDto(InvoiceDto Invoice, int EmailedTo);
 public sealed record PendingPaymentDto(long PaymentId, long OrganizationId, string OrganizationName, string InvoiceNumber, string PlanName, BillingCycle? BillingCycle, decimal Amount, string Currency, DateTime CreatedAt, string? OnlineGateway = null);
 
 public interface IBillingService
@@ -28,7 +31,7 @@ public interface IBillingService
     /// <summary>Issues an invoice for a plan. The plan changes only when the payment is confirmed.</summary>
     Task<InvoiceDto> CheckoutAsync(long organizationId, CheckoutRequest request, CancellationToken ct = default);
     /// <summary>Platform team: issues an invoice for any paid plan at an agreed price until an agreed day. The plan starts when it is paid.</summary>
-    Task<InvoiceDto> AssignPlanAsync(long organizationId, AssignPlanRequest request, CancellationToken ct = default);
+    Task<AssignedPlanDto> AssignPlanAsync(long organizationId, AssignPlanRequest request, CancellationToken ct = default);
     Task CancelAsync(long organizationId, CancellationToken ct = default);
     Task<IReadOnlyList<InvoiceDto>> ListInvoicesAsync(long organizationId, CancellationToken ct = default);
     Task VoidInvoiceAsync(long organizationId, long invoiceId, CancellationToken ct = default);
@@ -47,7 +50,7 @@ public interface IBillingService
 /// </summary>
 public sealed class BillingService(IRepository<SubscriptionPlan> plans, IRepository<PlanEntitlement> planEntitlements, IRepository<Subscription> subscriptions,
     IRepository<Invoice> invoices, IRepository<InvoiceLine> lines, IRepository<PaymentTransaction> payments, IRepository<Organization> organizations, IRepository<QrCode> codes,
-    IEntitlementService entitlements, IPlanActivator activator, IPaymentGateway gateway, IUnitOfWork unitOfWork, ITenantScope tenantScope, IAuditLogService audit, IOptions<AppOptions> options, TimeProvider clock) : IBillingService
+    IEntitlementService entitlements, IPlanActivator activator, IPaymentGateway gateway, IInvoiceMailer mailer, IUnitOfWork unitOfWork, ITenantScope tenantScope, IAuditLogService audit, IOptions<AppOptions> options, TimeProvider clock) : IBillingService
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -77,7 +80,7 @@ public sealed class BillingService(IRepository<SubscriptionPlan> plans, IReposit
             (number, tax, today) => Task.FromResult(Invoice.IssueForPlan(organizationId, plan, request.BillingCycle, number, tax, today)), ct);
     }
 
-    public async Task<InvoiceDto> AssignPlanAsync(long organizationId, AssignPlanRequest request, CancellationToken ct = default)
+    public async Task<AssignedPlanDto> AssignPlanAsync(long organizationId, AssignPlanRequest request, CancellationToken ct = default)
     {
         using var _ = tenantScope.EnterPlatform();
         var organization = await organizations.Query().FirstOrDefaultSafeAsync(o => o.Id == organizationId, ct) ?? throw new NotFoundException("Customer not found.");
@@ -88,12 +91,13 @@ public sealed class BillingService(IRepository<SubscriptionPlan> plans, IReposit
         if (request.EndDate <= localToday.AddDays(7)) throw new AppException("Choose an end date more than 7 days from today. The customer has 7 days to pay.");
         if (request.EndDate > localToday.AddYears(5)) throw new AppException("Choose an end date within 5 years.");
         var until = organization.EndOfDayUtc(request.EndDate);
-        return await IssueAsync(organizationId, plan, "This customer already has an unpaid invoice. Cancel it first.", async (number, tax, today) =>
+        var invoice = await IssueAsync(organizationId, plan, "This customer already has an unpaid invoice. Cancel it first.", async (number, tax, today) =>
         {
             var current = (await entitlements.GetAsync(organizationId, ct)).Subscription;
             if (current?.PlanId == plan.Id && current.CurrentPeriodEnd >= until) throw new AppException("The customer has already paid for this plan until that day or later. Choose a later end date.");
             return Invoice.IssueAtAgreedPrice(organizationId, plan, request.Price, until, number, tax, today);
         }, ct);
+        return new(invoice, await mailer.InvoiceIssuedAsync(organization, invoice, ct));
     }
 
     private async Task<InvoiceDto> IssueAsync(long organizationId, SubscriptionPlan plan, string alreadyUnpaid, Func<string, decimal, DateOnly, Task<Invoice>> create, CancellationToken ct)
@@ -158,6 +162,10 @@ public sealed class BillingService(IRepository<SubscriptionPlan> plans, IReposit
     {
         using var _ = tenantScope.EnterPlatform();
         await VoidInvoiceAsync(organizationId, invoiceId, ct);
+        var organization = await organizations.Query().FirstOrDefaultSafeAsync(o => o.Id == organizationId, ct);
+        var invoice = await invoices.Query().FirstOrDefaultSafeAsync(i => i.OrganizationId == organizationId && i.Id == invoiceId, ct);
+        // Whoever got the invoice by email must hear that it is off, before they pay it.
+        if (organization is not null && invoice is not null) await mailer.InvoiceCancelledAsync(organization, invoice.InvoiceNumber, ct);
     }
 
     public async Task<IReadOnlyList<PendingPaymentDto>> ListPendingPaymentsAsync(CancellationToken ct = default)

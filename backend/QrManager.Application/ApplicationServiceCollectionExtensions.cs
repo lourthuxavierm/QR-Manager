@@ -54,6 +54,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IPlatformService, PlatformService>();
         services.AddScoped<IApiUsageService, ApiUsageService>();
         services.AddScoped<IReminderSettingsService, ReminderSettingsService>();
+        services.AddScoped<IInvoiceMailer, InvoiceMailer>();
         services.AddScoped<IDailyTask, ReminderTask>();
         services.AddScoped<IDailyTask, ApiUsageRetentionTask>();
         services.AddSingleton<ShortLinkHosts>();

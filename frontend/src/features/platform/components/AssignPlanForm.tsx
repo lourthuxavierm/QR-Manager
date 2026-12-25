@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api } from '../../../core/api';
 import { FormDrawer } from '../../../shared/components/FormDrawer/FormDrawer';
 import { ErrorNotice } from '../../../shared/components/PlanNotice/PlanNotice';
+import { useNotify } from '../../../shared/hooks/useNotify';
 import { useSave } from '../../../shared/hooks/useSave';
 import { formatDate, toDateInput } from '../../../shared/utils/format';
 import type { Plan } from '../../billing/api';
@@ -21,7 +22,15 @@ export function AssignPlanForm({ customer, onClose }: { customer: Customer; onCl
   // Plans without a list price can only be assigned here.
   const planCode = chosen ?? (paid.find((p) => !p.selfService) ?? paid[0])?.code ?? '';
   const plan = paid.find((p) => p.code === planCode);
-  const save = useSave({ save: () => api.post(`/platform/customers/${customer.id}/plan`, { planCode, price: Number(price), endDate }), refresh: ['platform', 'billing'], success: 'Invoice created. The plan starts when it is paid.', onDone: onClose });
+  const notify = useNotify();
+  const save = useSave({
+    save: () => api.post<{ emailedTo: number }>(`/platform/customers/${customer.id}/plan`, { planCode, price: Number(price), endDate }), refresh: ['platform', 'billing'],
+    onDone: ({ emailedTo }) => {
+      if (emailedTo) notify.success('Invoice created and emailed to the customer.');
+      else notify.warning('Invoice created, but the email could not be sent. Tell the customer yourself.');
+      onClose();
+    },
+  });
   return (
     <FormDrawer open title="Assign plan" submitLabel="Create invoice" onClose={onClose} onSubmit={() => save.mutate()} isLoading={save.isPending}>
       <ErrorNotice error={save.error ?? plans.error} />
@@ -31,7 +40,7 @@ export function AssignPlanForm({ customer, onClose }: { customer: Customer; onCl
         <TextField type="number" label={`Agreed price${plan ? ` (${plan.currency})` : ''}`} required value={price} onChange={(e) => setPrice(e.target.value)} helperText="For the whole time until the end date, before tax." slotProps={{ htmlInput: { min: 1, max: 100_000_000, step: 0.01 } }} />
         <TextField type="date" label="End date" required value={endDate} onChange={(e) => setEndDate(e.target.value)} helperText="The last day of the plan. It must be more than 7 days away, because the customer has 7 days to pay." slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: daysFromNow(8) } }} />
         {customer.paidUntil && planCode !== customer.planCode ? <Alert severity="warning">When this invoice is paid, it replaces the {customer.planName} plan at once. The time left on {customer.planName} is lost, so take it into account in the price.</Alert> : null}
-        <Alert severity="info">The customer sees the invoice on their Billing page. Tell them about it: the first email reminder is sent 2 days before it is due.</Alert>
+        <Alert severity="info">The owner and everyone who manages billing get the invoice by email. The plan starts when it is paid.</Alert>
       </Box>
     </FormDrawer>
   );

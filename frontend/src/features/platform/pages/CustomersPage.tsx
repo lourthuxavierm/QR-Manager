@@ -37,7 +37,7 @@ export function CustomersPage() {
           { id: 'created', label: 'Signed up', exportValue: (c) => c.createdAt, render: (c) => formatDate(c.createdAt) },
           { id: 'actions', label: 'Actions', align: 'right', render: (c) => <RowActions row={c} actions={[
             { label: 'Assign plan', hidden: (x) => !!x.unpaidInvoice, onClick: setAssigning },
-            { label: 'Cancel invoice', color: 'error', hidden: (x) => !x.unpaidInvoice, onClick: (x) => voidInvoice.mutateAsync(x), successMessage: 'Invoice cancelled.', confirm: { title: 'Cancel this invoice?', message: (x) => `${x.name} can no longer pay invoice ${x.unpaidInvoice?.number}. Do this only if no payment is on its way.`, confirmLabel: 'Cancel invoice' } },
+            { label: 'Cancel invoice', color: 'error', hidden: (x) => !x.unpaidInvoice, onClick: (x) => voidInvoice.mutateAsync(x), successMessage: 'Invoice cancelled.', confirm: { title: 'Cancel this invoice?', message: (x) => `${x.name} can no longer pay invoice ${x.unpaidInvoice?.number}. We tell them by email. Do this only if no payment is on its way.`, confirmLabel: 'Cancel invoice' } },
           ]} /> },
         ]}
       />
