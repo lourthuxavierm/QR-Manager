@@ -14,6 +14,7 @@ import InsightsIcon from '@mui/icons-material/InsightsOutlined';
 import KeyIcon from '@mui/icons-material/KeyOutlined';
 import PaletteIcon from '@mui/icons-material/PaletteOutlined';
 import PaymentsIcon from '@mui/icons-material/PaymentsOutlined';
+import StorefrontIcon from '@mui/icons-material/StorefrontOutlined';
 import QrCodeIcon from '@mui/icons-material/QrCode2Outlined';
 import UploadFileIcon from '@mui/icons-material/UploadFileOutlined';
 import type { ElementType } from 'react';
@@ -73,6 +74,7 @@ export const NAVIGATION: NavSection[] = [
     label: 'Platform',
     items: [
       { label: 'Safety', href: '/platform/safety', icon: GppMaybeIcon, platformOnly: true },
+      { label: 'Customers', href: '/platform/customers', icon: StorefrontIcon, platformOnly: true },
       { label: 'Payments', href: '/platform/payments', icon: PaymentsIcon, platformOnly: true },
     ],
   },

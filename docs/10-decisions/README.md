@@ -16,5 +16,6 @@ Record important technical decisions as numbered ADRs. Each ADR should include s
 | [0010](ADR-0010-code-rules.md) | Schedules, passwords and visitor rules | Accepted |
 | [0011](ADR-0011-custom-domains-and-branding.md) | Custom domains and branding | Accepted |
 | [0012](ADR-0012-webhooks-and-extended-audit-log.md) | Webhooks and the extended audit log | Accepted |
+| [0013](ADR-0013-plans-at-an-agreed-price.md) | Plans at an agreed price | Accepted |
 
 Still to decide: GST registration, CDN, hosting topology, managed PostgreSQL provider.

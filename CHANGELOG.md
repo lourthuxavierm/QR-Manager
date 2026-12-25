@@ -20,9 +20,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 - Reminder emails for plans, invoices, monthly scans and API keys. API usage log, kept for 90 days.
 - Custom short-link domains with DNS verification, and an organization's own branding on public pages and in the sidebar.
 - Webhooks with signed requests, retries and delivery history.
+- Platform > Customers: every organization with its plan. Assign any paid plan, also Enterprise, at an agreed price until an agreed day.
 - Audit log: filters by person and date, detail view, addresses, export, and security events for owners.
 
 ### Changed
+- Reminders for a plan with an agreed end say "Contact us", because the Billing page can't renew it.
 - A full refund takes back the time it paid for. The plan ends when no other payment covers it.
 - Platform administrators must use two-step verification.
 - Daily maintenance runs at start and at 04:00 UTC. Switching organization needs a live session.
@@ -36,4 +38,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 - The original script stopped with an error: `qr_designs` referenced a key that `qr_code_assets` did not have.
 - Invitations of an organization whose name has a line break are sent. Sign-in requests never print a password in a log.
+- Messages no longer cover the buttons at the bottom of a form.
 - Joining with an invitation no longer asks for the used invitation again.

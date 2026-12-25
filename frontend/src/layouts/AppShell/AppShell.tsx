@@ -63,8 +63,9 @@ function Toasts() {
   const current = useShellNotificationsStore((s) => s.queue[0]);
   const dismiss = useShellNotificationsStore((s) => s.dismiss);
   if (!current) return null;
+  // Above the buttons at the bottom of a form, so a message never covers "Save".
   return (
-    <Snackbar key={current.id} open autoHideDuration={5000} onClose={(_, reason) => reason !== 'clickaway' && dismiss(current.id)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+    <Snackbar key={current.id} open autoHideDuration={5000} onClose={(_, reason) => reason !== 'clickaway' && dismiss(current.id)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} sx={{ bottom: { xs: 88, sm: 88 } }}>
       <Alert severity={current.severity} variant="filled" onClose={() => dismiss(current.id)}>{current.message}</Alert>
     </Snackbar>
   );

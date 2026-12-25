@@ -32,18 +32,21 @@ public static class Reminders
         var period = string.Create(CultureInfo.InvariantCulture, $"{subscription.Id}:{end:yyyyMMddHHmm}");
         var name = OneLine(plan.PlanName);
 
+        // Nobody can renew an agreed period on the Billing page.
+        var agreed = subscription.BillingCycle == BillingCycle.Custom;
+
         if (subscription.CancelledAt is not null)
             return utcNow >= end || days > 7 ? null : new($"plan-ends-on:{period}", ReminderCategory.Plan, false, $"your {name} plan ends on {Date(endDay)}",
                 $"You cancelled the {name} plan. It ends on {Date(endDay)}, and then the organization moves to the Free plan. You can choose a plan again at any time.\n\n{CodesWork}", "/billing");
         if (utcNow >= graceEnd)
             return utcNow >= graceEnd.AddDays(PlanNoticeDays) ? null : new($"plan-free:{period}", ReminderCategory.Plan, true, "you are now on the Free plan",
-                $"The {name} plan ended on {Date(endDay)} and was not renewed, so the organization is now on the Free plan. Paid features are off, and you can't create new dynamic codes until you choose a plan.\n\n{CodesWork}", "/billing");
+                $"The {name} plan ended on {Date(endDay)} and was not renewed, so the organization is now on the Free plan. Paid features are off, and you can't create new dynamic codes until {(agreed ? "you have a paid plan again. Contact us to continue it" : "you choose a plan")}.\n\n{CodesWork}", "/billing");
         if (utcNow >= end)
             return new($"plan-ended:{period}", ReminderCategory.Plan, true, $"your {name} plan has ended",
-                $"The paid period of the {name} plan ended on {Date(endDay)}. Your paid features stay on until {Date(Day(graceEnd))}. Renew before then to keep them.{Price(subscription, plan, taxAdded)}\n\n{CodesWork}", "/billing");
+                $"The paid period of the {name} plan ended on {Date(endDay)}. Your paid features stay on until {Date(Day(graceEnd))}. {(agreed ? "Contact us before then" : "Renew before then")} to keep them.{Price(subscription, plan, taxAdded)}\n\n{CodesWork}", "/billing");
         if (days > 7) return null;
         return new($"plan-ends-{(days <= 1 ? 1 : 7)}d:{period}", ReminderCategory.Plan, false, $"your {name} plan ends on {Date(endDay)}",
-            $"The {name} plan ends {In(days)}, on {Date(endDay)}. Renew it to keep your paid features. If you don't, they stay on until {Date(Day(graceEnd))}, and then the organization moves to the Free plan.{Price(subscription, plan, taxAdded)}\n\n{CodesWork}", "/billing");
+            $"The {name} plan ends {In(days)}, on {Date(endDay)}. {(agreed ? "Contact us to renew it and" : "Renew it to")} keep your paid features. If you don't, they stay on until {Date(Day(graceEnd))}, and then the organization moves to the Free plan.{Price(subscription, plan, taxAdded)}\n\n{CodesWork}", "/billing");
     }
 
     public static Reminder? ForInvoice(Invoice invoice, DateOnly today)

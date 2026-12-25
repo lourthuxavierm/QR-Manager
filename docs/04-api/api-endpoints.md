@@ -39,6 +39,10 @@ From the controllers. Request and response fields: `/scalar` on a Development AP
 | GET | `/api/v1/platform/blocked-domains` | Platform administrator |
 | POST | `/api/v1/platform/blocked-domains` | Platform administrator |
 | PUT | `/api/v1/platform/blocked-domains/{id}` | Platform administrator |
+| GET | `/api/v1/platform/customers` | Platform administrator |
+| GET | `/api/v1/platform/plans` | Platform administrator |
+| POST | `/api/v1/platform/customers/{id}/plan` | Platform administrator |
+| POST | `/api/v1/platform/customers/{id}/invoices/{invoiceId}/void` | Platform administrator |
 | GET | `/api/v1/platform/payments` | Platform administrator |
 | POST | `/api/v1/platform/payments/{id}/confirm` | Platform administrator |
 | GET | `/api/v1/branding/workspace` | Signed-in member |

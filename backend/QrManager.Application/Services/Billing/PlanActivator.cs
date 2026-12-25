@@ -35,16 +35,19 @@ public sealed class PlanActivator(IRepository<Subscription> subscriptions, IRepo
         var live = await subscriptions.Query().Where(s => s.OrganizationId == organizationId && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing
             || s.Status == SubscriptionStatus.PastDue || s.Status == SubscriptionStatus.Paused)).FirstOrDefaultSafeAsync(ct);
         Subscription current;
-        if (live is not null && live.PlanId == planId)
+        var samePlan = live is not null && live.PlanId == planId;
+        if (invoice.AccessUntil is not null) invoice.StartAccess(samePlan && live!.CurrentPeriodEnd is { } paidUntil && paidUntil > now ? paidUntil : now);
+        if (live is not null && samePlan)
         {
-            live.Renew(cycle, now);
+            if (invoice.AccessUntil is { } until) live.RenewUntil(until, now);
+            else live.Renew(cycle, now);
             current = live;
         }
         else
         {
             live?.Replace(now);
             await unitOfWork.SaveChangesAsync(ct);
-            current = Subscription.Start(organizationId, planId, cycle, now);
+            current = invoice.AccessUntil is { } until ? Subscription.StartUntil(organizationId, planId, until, now) : Subscription.Start(organizationId, planId, cycle, now);
             await subscriptions.AddAsync(current, ct);
         }
         await unitOfWork.SaveChangesAsync(ct);
@@ -71,7 +74,10 @@ public sealed class PlanActivator(IRepository<Subscription> subscriptions, IRepo
         // Only a later payment can cover the time that is running now.
         var othersPaid = await payments.Query().AnySafeAsync(p => p.OrganizationId == organizationId && paidInvoices.Contains(p.InvoiceId) && p.Id != paymentId
             && p.ReviewReason == null && p.PaidAt > paidAt && (p.Status == PaymentStatus.Succeeded || p.Status == PaymentStatus.PartiallyRefunded), ct);
-        if (!subscription.TakeBack(cycle, othersPaid, now)) return;
+        // An agreed end date that was paid for later stays as agreed, whatever happens to an earlier payment.
+        if (cycle != BillingCycle.Custom && subscription.BillingCycle == BillingCycle.Custom && othersPaid) return;
+        var changed = invoice is { AccessFrom: { } from, AccessUntil: { } until } ? subscription.TakeBackPeriod(from, until, now) : subscription.TakeBack(cycle, othersPaid, now);
+        if (!changed) return;
         await audit.RecordAsync(organizationId, "billing.plan_shortened_by_refund", "subscription", subscription.Id,
             newValues: new { invoice.InvoiceNumber, accessUntil = subscription.CurrentPeriodEnd }, ct: ct);
     }

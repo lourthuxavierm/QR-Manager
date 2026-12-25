@@ -10,7 +10,7 @@ and run on every pull request that changes the backend or the frontend (`browser
 | `auth.spec.ts` | Sign-up by email link, protected pages, session after a reload, sign-out, wrong password, password reset, two-step verification |
 | `qr-codes.spec.ts` | Downloaded images are decoded and opened, destination change after printing, pause, scan count, password, visitor rule, bulk CSV |
 | `organization.spec.ts` | Invitation and role limits, another organization's code, audit log |
-| `billing.spec.ts` | Plan limits, invoice, confirmed payment, platform pages closed to customers |
+| `billing.spec.ts` | Plan limits, invoice, confirmed payment, Enterprise at an agreed price, platform pages closed to customers |
 | `integrations.spec.ts` | API key rights and usage log, webhook delivery record |
 | `pages.spec.ts` | Every page on a computer and a phone: no console error, no sideways scrolling |
 

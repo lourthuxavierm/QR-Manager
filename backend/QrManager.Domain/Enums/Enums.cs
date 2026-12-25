@@ -14,7 +14,8 @@ public enum QrLifecycleStatus { Active, Paused, Archived, Blocked }
 
 public enum SubscriptionStatus { Trialing, Active, PastDue, Cancelled, Expired, Paused }
 
-public enum BillingCycle { Monthly, Yearly }
+/// <summary>Custom: an agreed price until an agreed day, for a plan that the platform team assigns.</summary>
+public enum BillingCycle { Monthly, Yearly, Custom }
 
 public enum InvoiceStatus { Draft, Issued, Paid, Void, Overdue }
 

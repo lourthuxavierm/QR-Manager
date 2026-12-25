@@ -43,6 +43,16 @@ public sealed class Organization : MasterEntity
     public static DateTime LocalTime(string timezone, DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.TryFindSystemTimeZoneById(timezone, out var zone) ? zone : TimeZoneInfo.Utc);
 
+    /// <summary>The last second of a calendar day in this organization's time zone.</summary>
+    public DateTime EndOfDayUtc(DateOnly day)
+    {
+        var zone = TimeZoneInfo.TryFindSystemTimeZoneById(Timezone, out var found) ? found : TimeZoneInfo.Utc;
+        var local = day.ToDateTime(new TimeOnly(23, 59, 59), DateTimeKind.Unspecified);
+        // A few zones move the clock at the end of the day, which skips this time.
+        while (zone.IsInvalidTime(local)) local = local.AddMinutes(-30);
+        return TimeZoneInfo.ConvertTimeToUtc(local, zone);
+    }
+
     private static string Slugify(string name)
     {
         var builder = new StringBuilder();

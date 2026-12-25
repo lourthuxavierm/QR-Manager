@@ -39,6 +39,20 @@ Every plan email says that printed codes keep working. The Organization page swi
 
 See [ADR-0007](../10-decisions/ADR-0007-online-payments.md).
 
+## Assigning a plan at an agreed price
+
+Customers can't buy Enterprise themselves. The platform team assigns it under Platform > Customers. The other paid plans can be assigned the same way.
+
+- Enter the price for the whole time, before tax, and the last day of the plan. The day ends in the customer's time zone.
+- The customer gets a normal invoice, due in 7 days, and pays it by hand or online. The plan starts when it is paid.
+- A wrong invoice can be cancelled on the same page until it is paid. An organization has one unpaid invoice at a time.
+- To renew, assign the same plan with a later end date. A different plan replaces the current one at once, and its remaining time is lost.
+- An invoice that is still unpaid when the agreed time is over is cancelled by the daily maintenance.
+- A full refund moves the end back to where it was before that payment, or ends the plan.
+
+No email is sent when the invoice is created. Tell the customer; the first reminder goes out 2 days before it is due. See
+[ADR-0013](../10-decisions/ADR-0013-plans-at-an-agreed-price.md).
+
 ## Turning on Razorpay
 
 1. In the Razorpay dashboard, set payment capture to automatic and keep the gateway fee with the business.

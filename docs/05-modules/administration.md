@@ -9,4 +9,4 @@ Platform controls, support tools, abuse review, audit access and operational adm
 - Abuse reports can be reviewed and harmful codes disabled through a controlled process.
 - Administrative views respect privacy and tenant boundaries.
 
-**Status:** Built: abuse reports, blocked websites, payments, audit log.
+**Status:** Built: abuse reports, blocked websites, customers and assigned plans, payments, audit log.

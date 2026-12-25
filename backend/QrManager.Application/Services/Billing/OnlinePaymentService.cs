@@ -56,9 +56,10 @@ public sealed class OnlinePaymentService(IPaymentGateway gateway, IPlanActivator
     public async Task<PaymentSessionDto> StartAsync(long organizationId, long invoiceId, CancellationToken ct = default)
     {
         var invoice = await invoices.Query().Where(i => i.OrganizationId == organizationId && i.Id == invoiceId)
-            .Select(i => new { i.InvoiceNumber, i.InvoiceStatus, i.TotalAmount, i.CurrencyCode }).FirstOrDefaultSafeAsync(ct) ?? throw new NotFoundException("Invoice not found.");
+            .Select(i => new { i.InvoiceNumber, i.InvoiceStatus, i.TotalAmount, i.CurrencyCode, i.AccessUntil }).FirstOrDefaultSafeAsync(ct) ?? throw new NotFoundException("Invoice not found.");
         if (!gateway.IsConfigured || !gateway.Supports(invoice.CurrencyCode)) throw new AppException("Online payment isn't set up. Follow the payment instructions on the invoice.");
         if (!IsUnpaid(invoice.InvoiceStatus)) throw new ConflictException("This invoice is already paid or cancelled.");
+        if (invoice.AccessUntil <= Now) throw new ConflictException("The agreed end date of this invoice has passed. Contact us for a new one.");
         if (await payments.Query().AnySafeAsync(p => p.OrganizationId == organizationId && p.InvoiceId == invoiceId && p.ReviewReason != null && p.ReviewedAt == null, ct))
             throw new ConflictException("We received a payment for this invoice and are checking it. Don't pay again.");
         PaymentSessionDto Session(string orderRef) => new(OnlinePaymentState.Open, gateway.PublicKey, orderRef, decimal.ToInt64(invoice.TotalAmount * 100), invoice.CurrencyCode, invoice.InvoiceNumber);
@@ -210,6 +211,8 @@ public sealed class OnlinePaymentService(IPaymentGateway gateway, IPlanActivator
             entry.Receive(reference, payment.Amount, payment.Currency, Now);
             await unitOfWork.SaveChangesAsync(ct);
 
+            // The money came after the agreed period was over: there is nothing to start, so it has to go back.
+            if (invoice.HasLapsed(Now)) invoice.Void();
             PaymentReviewReason? problem = (payment.Amount, payment.Currency) != (invoice.TotalAmount, invoice.CurrencyCode) ? PaymentReviewReason.AmountMismatch
                 : invoice.InvoiceStatus == InvoiceStatus.Paid ? PaymentReviewReason.InvoicePaid
                 : !IsUnpaid(invoice.InvoiceStatus) ? PaymentReviewReason.InvoiceVoid : null;

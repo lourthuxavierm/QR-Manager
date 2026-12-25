@@ -5,7 +5,7 @@ const labels = (permissions: string[], isPlatformAdmin = false) => visibleNaviga
 describe('navigation', () => {
   it('shows only pages the person may open', () => {
     expect(labels(['qr.view'])).toEqual(['Dashboard', 'My QR codes']);
-    expect(labels(['billing.view'], true)).toEqual(['Billing', 'Safety', 'Payments']);
+    expect(labels(['billing.view'], true)).toEqual(['Billing', 'Safety', 'Customers', 'Payments']);
   });
 
   it('matches the most specific page', () => {

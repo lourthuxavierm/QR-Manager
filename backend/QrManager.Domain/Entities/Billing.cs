@@ -21,7 +21,8 @@ public sealed class SubscriptionPlan : Entity
     /// <summary>False for Free (always on) and for plans priced on request.</summary>
     public bool IsSelfService => MonthlyPrice > 0 && IsPublic && RecordStatus == RecordStatus.Active;
 
-    public decimal PriceFor(BillingCycle cycle) => cycle == BillingCycle.Yearly ? AnnualPrice : MonthlyPrice;
+    /// <summary>The list price. An agreed period has none, so it is 0.</summary>
+    public decimal PriceFor(BillingCycle cycle) => cycle switch { BillingCycle.Yearly => AnnualPrice, BillingCycle.Monthly => MonthlyPrice, _ => 0 };
 
     public static SubscriptionPlan Create(string code, string name, string description, decimal monthly, decimal annual) =>
         new() { PlanCode = code, PlanName = name, Description = description, MonthlyPrice = monthly, AnnualPrice = annual };
@@ -68,6 +69,22 @@ public sealed class Subscription : AuditableEntity, ITenantOwned
         CurrentPeriodEnd = AddCycle(utcNow, cycle),
     };
 
+    /// <summary>A plan with an agreed end instead of a month or a year.</summary>
+    public static Subscription StartUntil(long organizationId, long planId, DateTime until, DateTime utcNow)
+    {
+        if (until <= utcNow) throw new ArgumentException("The agreed end date has passed.");
+        return new Subscription
+        {
+            OrganizationId = Guard.Id(organizationId, "Organization"),
+            PlanId = Guard.Id(planId, "Plan"),
+            BillingCycle = BillingCycle.Custom,
+            Status = SubscriptionStatus.Active,
+            StartsAt = utcNow,
+            CurrentPeriodStart = utcNow,
+            CurrentPeriodEnd = until,
+        };
+    }
+
     /// <summary>Entitlements apply until the period ends, plus the grace period unless the customer cancelled.</summary>
     public bool GrantsAccess(DateTime utcNow) =>
         Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing or SubscriptionStatus.PastDue
@@ -82,6 +99,17 @@ public sealed class Subscription : AuditableEntity, ITenantOwned
         CurrentPeriodStart ??= utcNow;
         if (from == utcNow) CurrentPeriodStart = utcNow;
         CurrentPeriodEnd = AddCycle(from, cycle);
+    }
+
+    /// <summary>Extends the plan to an agreed end. Time that is already paid is never shortened.</summary>
+    public void RenewUntil(DateTime until, DateTime utcNow)
+    {
+        if (until <= utcNow) throw new ArgumentException("The agreed end date has passed.");
+        if (CurrentPeriodEnd is not { } end || end <= utcNow) CurrentPeriodStart = utcNow;
+        if (CurrentPeriodEnd is null || CurrentPeriodEnd < until) CurrentPeriodEnd = until;
+        BillingCycle = BillingCycle.Custom;
+        Status = SubscriptionStatus.Active;
+        CancelledAt = null;
     }
 
     /// <summary>Stops renewal. Access continues until the end of the paid period.</summary>
@@ -113,10 +141,27 @@ public sealed class Subscription : AuditableEntity, ITenantOwned
             return true;
         }
         if (othersPaid) return false;
+        EndNow(end, utcNow);
+        return true;
+    }
+
+    /// <summary>
+    /// The payment for an agreed period was returned in full: the end goes back to where it was before. Changes nothing when a
+    /// later payment moved the end again. Returns true when something changed.
+    /// </summary>
+    public bool TakeBackPeriod(DateTime from, DateTime until, DateTime utcNow)
+    {
+        if (CurrentPeriodEnd is not { } end || end != until || Status is not (SubscriptionStatus.Active or SubscriptionStatus.Trialing or SubscriptionStatus.PastDue)) return false;
+        if (from > utcNow) CurrentPeriodEnd = from;
+        else EndNow(end, utcNow);
+        return true;
+    }
+
+    private void EndNow(DateTime end, DateTime utcNow)
+    {
         if (end > utcNow) CurrentPeriodEnd = utcNow;
         CancelledAt ??= utcNow;
         Status = SubscriptionStatus.Cancelled;
-        return true;
     }
 
     /// <summary>Daily maintenance: moves the status when the paid period or the grace period ends. Returns true when it changed.</summary>
@@ -131,7 +176,12 @@ public sealed class Subscription : AuditableEntity, ITenantOwned
         return true;
     }
 
-    private static DateTime AddCycle(DateTime from, BillingCycle cycle) => cycle == BillingCycle.Yearly ? from.AddYears(1) : from.AddMonths(1);
+    private static DateTime AddCycle(DateTime from, BillingCycle cycle) => cycle switch
+    {
+        BillingCycle.Yearly => from.AddYears(1),
+        BillingCycle.Monthly => from.AddMonths(1),
+        _ => throw new ArgumentException("An agreed period needs its end date."),
+    };
 }
 
 public sealed class Invoice : CreatedEntity, ITenantOwned
@@ -150,10 +200,30 @@ public sealed class Invoice : CreatedEntity, ITenantOwned
     public decimal TaxAmount { get; private set; }
     public decimal TotalAmount { get; private set; }
     public InvoiceStatus InvoiceStatus { get; private set; }
+    /// <summary>Only for an agreed period: the plan's end before this invoice was paid, or the moment it started. Set when it is paid.</summary>
+    public DateTime? AccessFrom { get; private set; }
+    /// <summary>Only for an agreed period: the plan lasts until then.</summary>
+    public DateTime? AccessUntil { get; private set; }
 
-    public static Invoice IssueForPlan(long organizationId, SubscriptionPlan plan, BillingCycle cycle, string number, decimal taxRatePercent, DateOnly today)
+    public bool IsUnpaid => InvoiceStatus is InvoiceStatus.Issued or InvoiceStatus.Overdue;
+    /// <summary>Nobody paid before the agreed period was over, so there is nothing left to buy.</summary>
+    public bool HasLapsed(DateTime utcNow) => IsUnpaid && AccessUntil <= utcNow;
+
+    public static Invoice IssueForPlan(long organizationId, SubscriptionPlan plan, BillingCycle cycle, string number, decimal taxRatePercent, DateOnly today) =>
+        Issue(organizationId, plan, cycle, plan.PriceFor(cycle), number, taxRatePercent, today);
+
+    /// <param name="price">Agreed with the customer, before tax.</param>
+    public static Invoice IssueAtAgreedPrice(long organizationId, SubscriptionPlan plan, decimal price, DateTime accessUntil, string number, decimal taxRatePercent, DateOnly today)
     {
-        var subtotal = plan.PriceFor(cycle);
+        if (price is < 1 or > 100_000_000) throw new ArgumentException("Enter a price between 1 and 100,000,000.");
+        if (decimal.Round(price, 2) != price) throw new ArgumentException("Enter a price with at most 2 decimals.");
+        var invoice = Issue(organizationId, plan, Enums.BillingCycle.Custom, price, number, taxRatePercent, today);
+        invoice.AccessUntil = accessUntil;
+        return invoice;
+    }
+
+    private static Invoice Issue(long organizationId, SubscriptionPlan plan, BillingCycle cycle, decimal subtotal, string number, decimal taxRatePercent, DateOnly today)
+    {
         var tax = Math.Round(subtotal * taxRatePercent / 100m, 2, MidpointRounding.AwayFromZero);
         return new Invoice
         {
@@ -177,6 +247,8 @@ public sealed class Invoice : CreatedEntity, ITenantOwned
         InvoiceStatus = InvoiceStatus.Paid;
         SubscriptionId = subscriptionId;
     }
+
+    public void StartAccess(DateTime from) => AccessFrom = from;
 
     public void MarkOverdue()
     {

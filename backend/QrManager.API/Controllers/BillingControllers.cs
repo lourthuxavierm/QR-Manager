@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using QrManager.API.Authorization;
 using QrManager.API.Startup;
+using QrManager.Application.Common.Models;
 using QrManager.Application.Services.Billing;
 using QrManager.Application.Services.Platform;
 
@@ -84,6 +85,28 @@ public sealed class AbuseReportController(IPlatformService platform) : BaseApiCo
     {
         await platform.ReportAbuseAsync(body, ct);
         return Done("Thank you. We will review this link.");
+    }
+}
+
+/// <summary>Antony Soft staff: customers and the plans they get at an agreed price.</summary>
+[Route("api/v1/platform")]
+[Authorize(Policy = PlatformAdminPolicy.Name)]
+public sealed class CustomerController(ICustomerService customers, IBillingService billing) : BaseApiController
+{
+    [HttpGet("customers")]
+    public async Task<IActionResult> List([FromQuery] PagedQuery query, CancellationToken ct) => OkResponse(await customers.ListAsync(query, ct));
+
+    [HttpGet("plans")]
+    public async Task<IActionResult> Plans(CancellationToken ct) => OkResponse(await billing.ListPlansAsync(ct));
+
+    [HttpPost("customers/{id:long}/plan")]
+    public async Task<IActionResult> AssignPlan(long id, AssignPlanRequest body, CancellationToken ct) => OkResponse(await billing.AssignPlanAsync(id, body, ct));
+
+    [HttpPost("customers/{id:long}/invoices/{invoiceId:long}/void")]
+    public async Task<IActionResult> VoidInvoice(long id, long invoiceId, CancellationToken ct)
+    {
+        await billing.VoidInvoiceForCustomerAsync(id, invoiceId, ct);
+        return Done("Invoice cancelled.");
     }
 }
 

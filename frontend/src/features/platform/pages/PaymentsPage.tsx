@@ -17,6 +17,7 @@ interface PendingPayment { paymentId: number; organizationId: number; organizati
 interface ReceivedPayment { paymentId: number; organizationName: string; invoiceNumber: string | null; gateway: string; reference: string | null; orderReference: string | null; amount: number; currency: string; status: string; refundedAmount: number; paidAt: string | null; reviewReason: 'invoice_paid' | 'invoice_void' | 'amount_mismatch' | null; needsReview: boolean }
 
 const REASONS = { invoice_paid: 'The invoice was already paid', invoice_void: 'The invoice was cancelled', amount_mismatch: 'The amount is different from the invoice' };
+const period = (p: PendingPayment) => (p.billingCycle === 'custom' ? 'agreed period' : p.billingCycle);
 export const gatewayName = (code: string) => (code === 'MANUAL' ? 'By hand' : humanize(code.toLowerCase()));
 
 export function PaymentsPage() {
@@ -32,7 +33,7 @@ export function PaymentsPage() {
       <Typography variant="h5" component="h2" sx={{ mb: 1.5 }}>Waiting for payment</Typography>
       <DataTable rows={data ?? []} loading={isLoading} error={error} onRetry={() => void refetch()} getRowKey={(p) => p.paymentId} exportFileName="pending-payments" emptyTitle="Nothing to confirm" emptyDescription="Unpaid invoices appear here." columns={[
         { id: 'org', label: 'Organization', exportValue: (p) => p.organizationName, render: (p) => p.organizationName }, { id: 'invoice', label: 'Invoice', exportValue: (p) => p.invoiceNumber, render: (p) => p.invoiceNumber },
-        { id: 'plan', label: 'Plan', exportValue: (p) => `${p.planName} ${p.billingCycle}`, render: (p) => `${p.planName}, ${p.billingCycle}` }, { id: 'amount', label: 'Amount', align: 'right', exportValue: (p) => p.amount, render: (p) => formatMoney(p.amount, p.currency) },
+        { id: 'plan', label: 'Plan', exportValue: (p) => `${p.planName} ${period(p)}`, render: (p) => `${p.planName}, ${period(p)}` }, { id: 'amount', label: 'Amount', align: 'right', exportValue: (p) => p.amount, render: (p) => formatMoney(p.amount, p.currency) },
         { id: 'online', label: 'Online payment', exportValue: (p) => p.onlineGateway, render: (p) => (p.onlineGateway ? `Opened with ${gatewayName(p.onlineGateway)}` : 'Not opened') },
         { id: 'date', label: 'Requested', exportValue: (p) => p.createdAt, render: (p) => formatDate(p.createdAt) }, { id: 'actions', label: 'Actions', align: 'right', render: (p) => <RowActions row={p} actions={[{ label: 'Confirm payment', onClick: setConfirming }]} /> },
       ]} />
